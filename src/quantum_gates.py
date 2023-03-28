@@ -113,11 +113,6 @@ class RGate:
             [[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, -1]],
             dtype=np.complex128,
         )
-
-        # self.U = np.array(
-        #    [[0, -1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, -1]],
-        #    dtype=np.complex128,
-        # )
         self.U = pad_unitary(self.U, n, [q, p])
 
     def __call__(self, rho):
@@ -130,18 +125,6 @@ class GGate:
         U1 = CRp(n, q, p, theta).U
         U2 = RGate(n, q, p).U
         self.U = np.conj(U2).T @ U1
-
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
-        return rho
-
-
-class NoisyGate:
-    def __init__(self, gate, V, delta=0.04):
-        self.gate = gate
-        self.V = V
-        self.delta = delta
-        self.U = self.gate.U @ expm(-1j * self.delta * self.V)
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T

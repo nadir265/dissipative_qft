@@ -4,7 +4,7 @@ from quantum_gates import *
 
 
 class QFT:
-    def __init__(self, n, V=None):
+    def __init__(self, n, noise_model=None):
         self.n = n
         self.gates = []
         for q in range(n - 1):
@@ -17,13 +17,13 @@ class QFT:
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
 
-        if V is not None:
-            self.gates = [NoisyGate(gate, V) for gate in self.gates]
+        if noise_model is not None:
+            self.gates = [noise_model(gate) for gate in self.gates]
 
-    def __call__(self, rho):
+    def __call__(self, state):
         for gate in self.gates:
-            rho = gate(rho)
-        return rho
+            state = gate(state)
+        return state
 
     def get_U(self):
         U = np.eye(2**self.n)
@@ -33,7 +33,7 @@ class QFT:
 
 
 class IQFT:
-    def __init__(self, n, V=None):
+    def __init__(self, n, noise_model=None):
         self.n = n
         self.gates = []
         for q in range(n - 1):
@@ -48,8 +48,8 @@ class IQFT:
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
 
-        if V is not None:
-            self.gates = [NoisyGate(gate, V) for gate in self.gates]
+        if noise_model is not None:
+            self.gates = [noise_model(gate) for gate in self.gates]
 
     def __call__(self, rho):
         for gate in self.gates:
