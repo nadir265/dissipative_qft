@@ -1,5 +1,6 @@
 import numpy as np
 from copy import copy, deepcopy
+from scipy.linalg import expm
 
 
 def swap_unitary(n, q1, q2):
@@ -107,12 +108,17 @@ class CRp:
 
 
 class RGate:
-    def __init__(self, n, q):
+    def __init__(self, n, q, p):
         self.U = np.array(
             [[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, -1]],
             dtype=np.complex128,
         )
-        self.U = pad_unitary(self.U, n, q)
+
+        # self.U = np.array(
+        #    [[0, -1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, -1]],
+        #    dtype=np.complex128,
+        # )
+        self.U = pad_unitary(self.U, n, [q, p])
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T
@@ -121,9 +127,21 @@ class RGate:
 
 class GGate:
     def __init__(self, n, q, p, theta):
-        U1 = CRp(, n, q, p, theta).U
-        U2 = RGate(n, q).U
-        self.U = np.adjoint(U2) @ U1
+        U1 = CRp(n, q, p, theta).U
+        U2 = RGate(n, q, p).U
+        self.U = np.conj(U2).T @ U1
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+
+class NoisyGate:
+    def __init__(self, gate, V, delta=0.04):
+        self.gate = gate
+        self.V = V
+        self.delta = delta
+        self.U = self.gate.U @ expm(-1j * self.delta * self.V)
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T

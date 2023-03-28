@@ -4,16 +4,21 @@ from quantum_gates import *
 
 
 class QFT:
-    def __init__(self, n):
+    def __init__(self, n, V=None):
         self.n = n
         self.gates = []
-        for q in range(n):
+        for q in range(n - 1):
             self.gates.append(Hadamard(n, q))
-            for p in range(q + 1, n):
-                self.gates.append(CRp(n, q, p, np.pi / 2 ** (p - q)))
+            for p in range(q + 1):
+                self.gates.append(CRp(n, p, q + 1, np.pi / 2 ** (q - p + 1)))
+
+        self.gates.append(Hadamard(n, n - 1))
 
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
+
+        if V is not None:
+            self.gates = [NoisyGate(gate, V) for gate in self.gates]
 
     def __call__(self, rho):
         for gate in self.gates:
@@ -28,16 +33,23 @@ class QFT:
 
 
 class IQFT:
-    def __init__(self, n):
+    def __init__(self, n, V=None):
         self.n = n
         self.gates = []
-        for q in range(n):
+        for q in range(n - 1):
             self.gates.append(Hadamard(n, q))
-            for p in range(q + 1, n):
-                self.gates.append(CRp(n, q, p, np.pi / 2 ** (p - q)))
+            for p in range(q + 1):
+                self.gates.append(GGate(n, p, q + 1, np.pi / 2 ** (q - p + 1)))
+            for p in range(q + 1):
+                self.gates.append(RGate(n, p, q + 1))
+
+        self.gates.append(Hadamard(n, n - 1))
 
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
+
+        if V is not None:
+            self.gates = [NoisyGate(gate, V) for gate in self.gates]
 
     def __call__(self, rho):
         for gate in self.gates:
