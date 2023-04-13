@@ -75,8 +75,11 @@ class Swap:
     def __init__(self, n, q1, q2):
         self.U = swap_unitary(n, q1, q2)
 
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
+    def __call__(self, rho, inverse=False):
+        if not inverse:
+            rho = self.U @ rho @ self.U.conj().T
+        else:
+            rho = self.U.conj().T @ rho @ self.U
         return rho
 
 
@@ -85,8 +88,11 @@ class Hadamard:
         self.U = np.array([[1, 1], [1, -1]], dtype=np.complex128) / np.sqrt(2)
         self.U = pad_unitary(self.U, n, q)
 
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
+    def __call__(self, rho, inverse=False):
+        if not inverse:
+            rho = self.U @ rho @ self.U.conj().T
+        else:
+            rho = self.U.conj().T @ rho @ self.U
         return rho
 
 
@@ -102,8 +108,11 @@ class CRp:
         self.U = np.kron(I, zero_zero) + np.kron(Rp, one_one)
         self.U = pad_unitary(self.U, n, [q, p])
 
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
+    def __call__(self, rho, inverse=False):
+        if not inverse:
+            rho = self.U @ rho @ self.U.conj().T
+        else:
+            rho = self.U.conj().T @ rho @ self.U
         return rho
 
 
@@ -115,8 +124,11 @@ class RGate:
         )
         self.U = pad_unitary(self.U, n, [q, p])
 
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
+    def __call__(self, rho, inverse=False):
+        if not inverse:
+            rho = self.U @ rho @ self.U.conj().T
+        else:
+            rho = self.U.conj().T @ rho @ self.U
         return rho
 
 
@@ -126,6 +138,9 @@ class GGate:
         U2 = RGate(n, q, p).U
         self.U = np.conj(U2).T @ U1
 
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
+    def __call__(self, rho, inverse=False):
+        if not inverse:
+            rho = self.U @ rho @ self.U.conj().T
+        else:
+            rho = self.U.conj().T @ rho @ self.U
         return rho

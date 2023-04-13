@@ -20,9 +20,13 @@ class QFT:
         if noise_model is not None:
             self.gates = [noise_model(gate) for gate in self.gates]
 
-    def __call__(self, state):
-        for gate in self.gates:
-            state = gate(state)
+    def __call__(self, state, inverse=False):
+        if not inverse:
+            for gate in self.gates:
+                state = gate(state)
+        else:
+            for gate in reversed(self.gates):
+                state = gate(state, inverse=True)
         return state
 
     def get_U(self):

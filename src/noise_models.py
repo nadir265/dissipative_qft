@@ -59,22 +59,14 @@ class NoiseModel:
         quantum_channel = gate
 
         if self.hermitian_noise is not None:
-            quantum_channel = ConcatChannel(self.hermitian_noise, quantum_channel)
-            if self.regenerate:
-                self.hermitian_noise.initialize()
+            noise_channel = self.hermitian_noise
+        else:
+            noise_channel = IdentityChannel()
 
         if self.kraus_map is not None:
-            if self.concat_kraus:
-                noise_channel = DilutedChannel(
-                    IdentityChannel(), self.kraus_map, p=self.p
-                )
-                quantum_channel = ConcatChannel(noise_channel, quantum_channel)
-            else:
-                quantum_channel = DilutedChannel(
-                    quantum_channel, self.kraus_map, p=self.p
-                )
-            if self.regenerate:
-                self.kraus_map.initialize()
+            noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.p)
+
+        quantum_channel = ConcatChannel(noise_channel, quantum_channel)
 
         return quantum_channel
 

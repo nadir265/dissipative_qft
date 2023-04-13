@@ -17,6 +17,19 @@ def quantum_state_fidelity(state1, state2):
     return fidelity
 
 
+def echo_fidelity(state1, state2):
+    if len(state1.shape) == 2:
+        axis1 = 0
+        axis2 = 1
+    else:
+        axis1 = 1
+        axis2 = 2
+
+    A = state1 @ state2 @ state1
+    fidelity = np.trace(A, axis1=axis1, axis2=axis2)
+    return fidelity
+
+
 def generate_state(N, d):
     X = np.random.normal(0, 1, (N, d, 1)) + 1j * np.random.normal(0, 1, (N, d, 1))
     XX = np.matmul(X, np.transpose(X.conj(), (0, 2, 1)))
