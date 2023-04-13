@@ -72,6 +72,6 @@ class NoiseModel:
 
     def initialize(self, d):
         if self.hermitian_noise is not None:
-            self.hermitian_noise.initialize(d=d)
+            self.hermitian_noise.initialize()
         if self.kraus_map is not None:
-            self.kraus_map.initialize(d=d)
+            self.kraus_map.initialize()
