@@ -38,6 +38,13 @@ def generate_state(N, d):
     return state
 
 
+def generate_haar(N, d):
+    X = np.random.normal(0, 1, (N, d, 1)) + 1j * np.random.normal(0, 1, (N, d, 1))
+    Q, _ = np.linalg.qr(X)
+    state = np.matmul(Q, np.transpose(Q.conj(), (0, 2, 1)))
+    return state
+
+
 def generate_unitary(d1=None, d2=None):
     G = np.random.normal(0, 1, (d1, d2)) + 1j * np.random.normal(0, 1, (d1, d2))
     Q, R = np.linalg.qr(G)

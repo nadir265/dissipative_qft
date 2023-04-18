@@ -1,11 +1,15 @@
 import numpy as np
 from copy import copy, deepcopy
 from quantum_gates import *
+from tqdm.notebook import tqdm
 
 
 class QFT:
-    def __init__(self, n, noise_model=None):
+    def __init__(self, n, noise_model=None, verbose=False):
         self.n = n
+        self.noise_model = noise_model
+        self.verbose = verbose
+
         self.gates = []
         for q in range(n - 1):
             self.gates.append(Hadamard(n, q))
@@ -17,16 +21,15 @@ class QFT:
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
 
-        if noise_model is not None:
-            self.gates = [noise_model(gate) for gate in self.gates]
-
-    def __call__(self, state, inverse=False):
-        if not inverse:
-            for gate in self.gates:
-                state = gate(state)
+    def __call__(self, state):
+        if self.verbose:
+            decorator = tqdm
         else:
-            for gate in reversed(self.gates):
-                state = gate(state, inverse=True)
+            decorator = lambda x: x
+        for gate in decorator(self.gates):
+            if self.noise_model is not None:
+                gate = self.noise_model(gate)
+            state = gate(state)
         return state
 
     def get_U(self):
@@ -37,8 +40,11 @@ class QFT:
 
 
 class IQFT:
-    def __init__(self, n, noise_model=None):
+    def __init__(self, n, noise_model=None, verbose=False):
         self.n = n
+        self.noise_model = noise_model
+        self.verbose = verbose
+
         self.gates = []
         for q in range(n - 1):
             self.gates.append(Hadamard(n, q))
@@ -52,13 +58,16 @@ class IQFT:
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
 
-        if noise_model is not None:
-            self.gates = [noise_model(gate) for gate in self.gates]
-
-    def __call__(self, rho):
-        for gate in self.gates:
-            rho = gate(rho)
-        return rho
+    def __call__(self, state):
+        if self.verbose:
+            decorator = tqdm
+        else:
+            decorator = lambda x: x
+        for gate in decorator(self.gates):
+            if self.noise_model is not None:
+                gate = self.noise_model(gate)
+            state = gate(state)
+        return state
 
     def get_U(self):
         U = np.eye(2**self.n)

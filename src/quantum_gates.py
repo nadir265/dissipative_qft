@@ -73,74 +73,112 @@ def pad_unitary(U, n, target_qubits):
 
 class Swap:
     def __init__(self, n, q1, q2):
-        self.U = swap_unitary(n, q1, q2)
+        self.n = n
+        self.q1 = q1
+        self.q2 = q2
 
     def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
         if not inverse:
-            rho = self.U @ rho @ self.U.conj().T
+            rho = U @ rho @ U.conj().T
         else:
-            rho = self.U.conj().T @ rho @ self.U
+            rho = U.conj().T @ rho @ U
         return rho
+
+    def get_unitary(self):
+        U = swap_unitary(self.n, self.q1, self.q2)
+        return U
 
 
 class Hadamard:
     def __init__(self, n, q):
-        self.U = np.array([[1, 1], [1, -1]], dtype=np.complex128) / np.sqrt(2)
-        self.U = pad_unitary(self.U, n, q)
+        self.n = n
+        self.q = q
 
     def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
         if not inverse:
-            rho = self.U @ rho @ self.U.conj().T
+            rho = U @ rho @ U.conj().T
         else:
-            rho = self.U.conj().T @ rho @ self.U
+            rho = U.conj().T @ rho @ U
         return rho
+
+    def get_unitary(self):
+        U = np.array([[1, 1], [1, -1]], dtype=np.complex128) / np.sqrt(2)
+        U = pad_unitary(U, self.n, self.q)
+        return U
 
 
 class CRp:
     def __init__(self, n, q, p, theta):
+        self.n = n
+        self.q = q
+        self.p = p
+        self.theta = theta
+
+    def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
+        if not inverse:
+            rho = U @ rho @ U.conj().T
+        else:
+            rho = U.conj().T @ rho @ U
+        return rho
+
+    def get_unitary(self):
         I = np.eye(2)
         zero_zero = np.zeros((2, 2))
         zero_zero[0, 0] = 1
         one_one = np.zeros((2, 2))
         one_one[1, 1] = 1
-        Rp = np.array([[1, 0], [0, np.exp(1j * theta)]], dtype=np.complex128)
+        Rp = np.array([[1, 0], [0, np.exp(1j * self.theta)]], dtype=np.complex128)
 
-        self.U = np.kron(I, zero_zero) + np.kron(Rp, one_one)
-        self.U = pad_unitary(self.U, n, [q, p])
+        U = np.kron(I, zero_zero) + np.kron(Rp, one_one)
+        U = pad_unitary(U, self.n, [self.q, self.p])
 
-    def __call__(self, rho, inverse=False):
-        if not inverse:
-            rho = self.U @ rho @ self.U.conj().T
-        else:
-            rho = self.U.conj().T @ rho @ self.U
-        return rho
+        return U
 
 
 class RGate:
     def __init__(self, n, q, p):
-        self.U = np.array(
+        self.n = n
+        self.q = q
+        self.p = p
+
+    def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
+        if not inverse:
+            rho = U @ rho @ U.conj().T
+        else:
+            rho = U.conj().T @ rho @ U
+        return rho
+
+    def get_unitary(self):
+        U = np.array(
             [[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, -1]],
             dtype=np.complex128,
         )
-        self.U = pad_unitary(self.U, n, [q, p])
-
-    def __call__(self, rho, inverse=False):
-        if not inverse:
-            rho = self.U @ rho @ self.U.conj().T
-        else:
-            rho = self.U.conj().T @ rho @ self.U
-        return rho
+        U = pad_unitary(U, self.n, [self.q, self.p])
+        return U
 
 
 class GGate:
     def __init__(self, n, q, p, theta):
-        U1 = CRp(n, q, p, theta).U
-        U2 = RGate(n, q, p).U
-        self.U = np.conj(U2).T @ U1
+        self.n = n
+        self.q = q
+        self.p = p
+        self.theta = theta
 
     def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
         if not inverse:
-            rho = self.U @ rho @ self.U.conj().T
+            rho = U @ rho @ U.conj().T
         else:
-            rho = self.U.conj().T @ rho @ self.U
+            rho = U.conj().T @ rho @ U
         return rho
+
+    def get_unitary(self):
+        U1 = CRp(self.n, self.q, self.p, self.theta).get_unitary()
+        U2 = RGate(self.n, self.q, self.p).get_unitary()
+        U = np.conj(U2).T @ U1
+
+        return U
