@@ -32,10 +32,10 @@ class QFT:
             state = gate(state)
         return state
 
-    def get_U(self):
+    def get_unitary(self):
         U = np.eye(2**self.n)
         for gate in self.gates:
-            U = gate.U @ U
+            U = gate.get_unitary() @ U
         return U
 
 
@@ -69,8 +69,8 @@ class IQFT:
             state = gate(state)
         return state
 
-    def get_U(self):
+    def get_unitary(self):
         U = np.eye(2**self.n)
         for gate in self.gates:
-            U = gate.U @ U
+            U = gate.get_unitary() @ U
         return U

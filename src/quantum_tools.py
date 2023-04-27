@@ -27,7 +27,7 @@ def echo_fidelity(state1, state2):
 
     A = state1 @ state2 @ state1
     fidelity = np.trace(A, axis1=axis1, axis2=axis2)
-    return fidelity
+    return np.real(fidelity)
 
 
 def generate_state(N, d):
@@ -63,12 +63,22 @@ class DilutedChannel:
     def __init__(self, channel_a, channel_b, p=0.5):
         self.channel_a = channel_a
         self.channel_b = channel_b
-        self.p = p
+        if isinstance(p, float):
+            p = np.array([p])
+
+        self.p = np.array(p).reshape(-1, 1, 1)
 
     def __call__(self, state):
+        Nb = state.shape[0]
+        b = self.p.shape[0]
+        N = Nb // b
+
         state_a = self.channel_a(state)
         state_b = self.channel_b(state)
-        state = (1 - self.p) * state_a + self.p * state_b
+
+        p = np.repeat(self.p, N, axis=0)
+
+        state = (1 - p) * state_a + p * state_b
 
         return state
 
