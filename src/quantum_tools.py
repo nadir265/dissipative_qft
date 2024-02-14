@@ -1,7 +1,7 @@
 import numpy as np
 import tensorflow as tf
 
-
+"""
 def quantum_state_fidelity(state1, state2):
     if len(state1.shape) == 2:
         axis1 = 0
@@ -15,7 +15,7 @@ def quantum_state_fidelity(state1, state2):
     A = tf.linalg.sqrtm(A)
     fidelity = np.abs(np.trace(A, axis1=axis1, axis2=axis2)) ** 2
     return fidelity
-
+"""
 
 def echo_fidelity(state1, state2):
     if len(state1.shape) == 2:
@@ -33,7 +33,7 @@ def echo_fidelity(state1, state2):
 def generate_state(N, d):
     X = np.random.normal(0, 1, (N, d, 1)) + 1j * np.random.normal(0, 1, (N, d, 1))
     XX = np.matmul(X, np.transpose(X.conj(), (0, 2, 1)))
-    state = XX / np.trace(XX, axis1=1, axis2=2)[:, np.newaxis, np.newaxis]
+    state = XX / np.trace(XX, axis1=1, axis2=2).reshape(-1, 1, 1)
 
     return state
 
@@ -63,15 +63,11 @@ class DilutedChannel:
     def __init__(self, channel_a, channel_b, p=0.5):
         self.channel_a = channel_a
         self.channel_b = channel_b
-        if isinstance(p, float):
-            p = np.array([p])
 
-        self.p = np.array(p).reshape(-1, 1, 1)
+        self.p = np.array(p).reshape(1, 1, 1)
 
     def __call__(self, state):
-        Nb = state.shape[0]
-        b = self.p.shape[0]
-        N = Nb // b
+        N = state.shape[0]
 
         state_a = self.channel_a(state)
         state_b = self.channel_b(state)
