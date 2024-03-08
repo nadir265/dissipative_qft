@@ -1,5 +1,6 @@
 import numpy as np
 import tensorflow as tf
+from scipy.linalg import sqrtm
 
 """
 def quantum_state_fidelity(state1, state2):
@@ -53,6 +54,53 @@ def generate_unitary(d1=None, d2=None):
 
     return U
 
+def reshuffle(A):
+    d = int(np.sqrt(A.shape[0]))
+    A = np.reshape(A, (d, d, d, d))
+    A = np.einsum("jklm -> jlkm", A)
+    A = np.reshape(A, (d**2, d**2))
+
+    return A
+
+def algorithm_to_superoperator(algorithm):
+    n = algorithm.n
+    d = 2**n
+    choi = np.zeros((d**2, d**2), dtype = "complex128")
+    for i in range(d):
+        for j in range(d):
+            basis = np.zeros((1, d, d), dtype = "complex128")
+            basis[0, i, j] = 1
+            state = algorithm(basis)
+            choi += np.kron(state[0], basis[0])
+    
+    superoperator = reshuffle(choi)
+
+    return superoperator
+
+def state_fidelity(A, B):
+    sqrtB = sqrtm(B)
+    C = sqrtB @ A @ sqrtB
+
+    sqrtC = sqrtm(C)
+    fidelity = np.trace(sqrtC)
+    return np.abs(fidelity) ** 2
+
+
+def channel_spectrum(super_operator, use_coords=True, keep_unity=True, tol=1e-4):
+    eig, _ = np.linalg.eig(super_operator)
+
+    if not keep_unity:
+        mask = np.abs(tf.math.real(eig) - 1) > tol
+        eig = eig[mask]
+
+    if use_coords:
+        x = np.real(eig)
+        y = np.imag(eig)
+        eig = np.concatenate((x.reshape(-1, 1), y.reshape(-1, 1)), axis=1)
+
+    return eig
+
+
 
 class IdentityChannel:
     def __call__(self, state):
@@ -89,3 +137,5 @@ class ConcatChannel:
         state = self.channel_b(state)
 
         return state
+
+
