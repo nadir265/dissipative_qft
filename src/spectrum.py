@@ -14,3 +14,5 @@ def channel_spectrum(super_operator, use_coords=True, keep_unity=True, tol=1e-4)
         x = np.real(eig)
         y = np.imag(eig)
         eig = np.concatenate((x.reshape(-1, 1), y.reshape(-1, 1)), axis=1)
+
+    return eig
