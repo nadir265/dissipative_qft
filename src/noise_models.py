@@ -74,7 +74,7 @@ class NoiseModel:
 
         return quantum_channel
 
-    def initialize(self, d):
+    def initialize(self):
         if self.hermitian_noise is not None:
             self.hermitian_noise.initialize()
         if self.kraus_map is not None:
@@ -94,11 +94,17 @@ class NonMarkovianNoise:
         return rho
 
     def initialize(self):
-        A1 = np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d)) + 1j*np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
+        A1 = np.random.normal(
+            0, 1 / np.sqrt(self.d), (self.d, self.d)
+        ) + 1j * np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
         H1 = (A1 + A1.conj().T) / 2
         self.U1 = expm(-1j * self.alpha * H1)
-        self.U1 = np.kron(self.U1, np.eye(self.d*self.rank))
+        self.U1 = np.kron(self.U1, np.eye(self.d * self.rank))
 
-        A2 = np.random.normal(0, 1 / np.sqrt(self.d*self.rank), (self.d*self.rank, self.d*self.rank)) + 1j*np.random.normal(0, 1 / np.sqrt(self.d*self.rank), (self.d*self.rank, self.d*self.rank))
+        A2 = np.random.normal(
+            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
+        ) + 1j * np.random.normal(
+            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
+        )
         H2 = (A2 + A2.conj().T) / 2
         self.U2 = expm(-1j * self.beta * H2)
