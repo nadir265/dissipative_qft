@@ -30,6 +30,14 @@ def echo_fidelity(state1, state2):
     fidelity = np.trace(A, axis1=axis1, axis2=axis2)
     return np.real(fidelity)
 
+def kron(*args):
+    length = len(args)
+    A = args[0]
+    for i in range(1, length):
+        A = np.kron(A, args[i])
+
+    return A
+
 
 def generate_state(N, d):
     X = np.random.normal(0, 1, (N, d, 1)) + 1j * np.random.normal(0, 1, (N, d, 1))
