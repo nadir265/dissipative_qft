@@ -41,7 +41,7 @@ def swap_unitary(n, q1, q2):
     one_one_full = np.kron(one_one_full, np.eye(d3))
 
     U = zero_zero_full + zero_one_full + one_zero_full + one_one_full
-    U = U.astype(np.complex128)
+    U = U.astype(np.complex64)
 
     return U
 
@@ -104,7 +104,7 @@ class Hadamard:
         return rho
 
     def get_unitary(self):
-        U = np.array([[1, 1], [1, -1]], dtype=np.complex128) / np.sqrt(2)
+        U = np.array([[1, 1], [1, -1]], dtype=np.complex64) / np.sqrt(2)
         U = pad_unitary(U, self.n, self.q)
         return U
 
@@ -130,7 +130,7 @@ class CRp:
         zero_zero[0, 0] = 1
         one_one = np.zeros((2, 2))
         one_one[1, 1] = 1
-        Rp = np.array([[1, 0], [0, np.exp(1j * self.theta)]], dtype=np.complex128)
+        Rp = np.array([[1, 0], [0, np.exp(1j * self.theta)]], dtype=np.complex64)
 
         U = np.kron(I, zero_zero) + np.kron(Rp, one_one)
         U = pad_unitary(U, self.n, [self.q, self.p])
@@ -155,7 +155,7 @@ class RGate:
     def get_unitary(self):
         U = np.array(
             [[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, -1]],
-            dtype=np.complex128,
+            dtype=np.complex64,
         )
         U = pad_unitary(U, self.n, [self.q, self.p])
         return U

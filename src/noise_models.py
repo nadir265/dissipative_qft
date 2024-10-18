@@ -4,9 +4,9 @@ from quantum_tools import *
 
 
 class HermitianNoise:
-    def __init__(self, d=2, delta=0.01):
+    def __init__(self, d=2, eps=0.01):
         self.d = d
-        self.delta = delta
+        self.eps = eps
         self.initialize()
 
     def __call__(self, rho):
@@ -14,11 +14,83 @@ class HermitianNoise:
         return rho
 
     def initialize(self):
-        A = np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
-        B = np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
-        H = A + 1j * B
-        H = (H + H.conj().T) / 2
-        self.U = expm(-1j * self.delta * H)
+        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
+        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
+
+        A = A/A.std()
+        B = B/B.std()
+
+        H = (A + 1j * B)
+        self.H = (H + H.conj().T)/np.sqrt(self.d)
+
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
+
+
+class LocalHermitianNoise:
+    def __init__(self, d=2, eps=0.01):
+        self.d = d
+        self.n = np.log2(d).astype(int)
+        self.eps = eps
+        self.initialize()
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+        A = kron(*[np.random.normal(0, 1, (2, 2)) for _ in range(self.n)]).astype(np.complex64)
+        B = kron(*[np.random.normal(0, 1, (2, 2)) for _ in range(self.n)]).astype(np.complex64)
+
+        A = A/A.std()
+        B = B/B.std()
+
+        H = (A + 1j * B)
+        self.H = (H + H.conj().T)/np.sqrt(self.d)
+
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
+
+
+class TwoLocalHermitianNoise:
+    def __init__(self, d=2, eps=0.01):
+        self.d = d
+        self.n = np.log2(d).astype(int)
+        self.eps = eps
+        self.initialize()
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+        A = [np.random.normal(0, 1, (4, 4)) for _ in range(self.n//2)]
+        B = [np.random.normal(0, 1, (4, 4)) for _ in range(self.n//2)]
+
+        if self.n % 2 == 1:
+            A.append(np.random.normal(0, 1, (2, 2)))
+            B.append(np.random.normal(0, 1, (2, 2)))
+
+        A = kron(*A).astype(np.complex64)
+        B = kron(*B).astype(np.complex64)
+
+        A = A/A.std()
+        B = B/B.std()
+
+        H = (A + 1j * B)
+        self.H = (H + H.conj().T)/np.sqrt(self.d)
+
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
 
 
 class KrausMap:
@@ -36,7 +108,7 @@ class KrausMap:
         return state
 
     def initialize(self):
-        U = generate_unitary(self.rank * self.d, self.d)
+        U = generate_unitary(self.rank * self.d, self.d).astype(np.complex64)
         self.kraus = U[:, : self.d].reshape(1, self.rank, self.d, self.d)
 
 
@@ -45,13 +117,13 @@ class NoiseModel:
         self,
         hermitian_noise=None,
         kraus_map=None,
-        p=0.5,
+        delta=0.5,
         concat_kraus=False,
         regenerate=False,
     ):
         self.hermitian_noise = hermitian_noise
         self.kraus_map = kraus_map
-        self.p = p
+        self.delta = delta
         self.concat_kraus = concat_kraus
         self.regenerate = regenerate
 
@@ -64,14 +136,43 @@ class NoiseModel:
             noise_channel = IdentityChannel()
 
         if self.kraus_map is not None:
-            noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.p)
+            noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.delta)
 
         quantum_channel = ConcatChannel(noise_channel, quantum_channel)
 
         return quantum_channel
 
-    def initialize(self, d):
+    def initialize(self):
         if self.hermitian_noise is not None:
             self.hermitian_noise.initialize()
         if self.kraus_map is not None:
             self.kraus_map.initialize()
+
+
+class NonMarkovianNoise:
+    def __init__(self, d=2, alpha=0.01, beta=0.01, rank=1):
+        self.d = d
+        self.alpha = alpha
+        self.beta = beta
+        self.rank = rank
+        self.initialize()
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+        A1 = np.random.normal(
+            0, 1 / np.sqrt(self.d), (self.d, self.d)
+        ) + 1j * np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
+        H1 = (A1 + A1.conj().T) / 2
+        self.U1 = expm(-1j * self.alpha * H1)
+        self.U1 = np.kron(self.U1, np.eye(self.d * self.rank))
+
+        A2 = np.random.normal(
+            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
+        ) + 1j * np.random.normal(
+            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
+        )
+        H2 = (A2 + A2.conj().T) / 2
+        self.U2 = expm(-1j * self.beta * H2)
