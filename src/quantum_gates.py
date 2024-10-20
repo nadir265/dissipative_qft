@@ -72,10 +72,10 @@ def pad_unitary(U, n, target_qubits):
 
 
 class Swap:
-    def __init__(self, n, q1, q2):
+    def __init__(self, n, q, p):
         self.n = n
-        self.q1 = q1
-        self.q2 = q2
+        self.q = q
+        self.p = p
 
     def __call__(self, rho, inverse=False):
         U = self.get_unitary()
@@ -86,7 +86,7 @@ class Swap:
         return rho
 
     def get_unitary(self):
-        U = swap_unitary(self.n, self.q1, self.q2)
+        U = swap_unitary(self.n, self.q, self.p)
         return U
 
 
