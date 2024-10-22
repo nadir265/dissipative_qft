@@ -108,32 +108,30 @@ class PairWiseHermitianNoise:
         self.d = d
         self.n = np.log2(d).astype(int)
         self.eps = eps
+        self.initialize()
         
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T
         return rho
 
-    def initialize(self, gate):
-        if hasattr(gate, "p"):
-            target_qubits = [gate.q, gate.p]
-            dim = 4
-        else:
-            target_qubits = [gate.q]
-            dim = 2
+    def initialize(self):
 
+        A_single = np.random.normal(0, 1, (2, 2))
+        B_single = np.random.normal(0, 1, (2, 2))
 
-        A = np.random.normal(0, 1, (dim, dim))
-        B = np.random.normal(0, 1, (dim, dim))
+        H = (A_single + 1j * B_single)
+        H = (H + H.conj().T)/np.sqrt(2)
 
-        A = A/A.std()
-        B = B/B.std()
+        self.U_single = expm(-1j * self.eps * H)
 
-        H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(4)
+        A_pair = np.random.normal(0, 1, (4, 4))
+        B_pair = np.random.normal(0, 1, (4, 4))
 
-        self.U = expm(-1j * self.eps * self.H)
-        self.U = pad_unitary(self.U, self.n, target_qubits=target_qubits)
+        H = (A_pair + 1j * B_pair)
+        H = (H + H.conj().T)/np.sqrt(4)
+
+        self.U_pair = expm(-1j * self.eps * H)
 
     def set_eps(self, eps):
         self.eps = eps
@@ -141,8 +139,16 @@ class PairWiseHermitianNoise:
 
 
     def set_gate(self, gate):
-        self.initialize(gate)
-        
+        if hasattr(gate, "p"):
+            target_qubits = [gate.q, gate.p]
+            
+        else:
+            target_qubits = [gate.q]
+
+        if len(target_qubits) == 1:
+            self.U = pad_unitary(self.U_single, self.n, target_qubits)
+        else:
+            self.U = pad_unitary(self.U_pair, self.n, target_qubits)
 
 
 

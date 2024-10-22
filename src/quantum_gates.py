@@ -57,7 +57,9 @@ def pad_unitary(U, n, target_qubits):
 
     q1 = target_qubits[0]
     d1 = 2**q1
+
     d2 = 2 ** (n - q1 - len(target_qubits))
+    
 
     U = np.kron(np.eye(d1), U)
     U = np.kron(U, np.eye(d2))
