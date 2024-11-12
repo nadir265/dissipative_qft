@@ -117,31 +117,82 @@ class PairWiseHermitianNoise:
 
     def initialize(self):
 
-        A_single = np.random.normal(0, 1, (2, 2))
-        B_single = np.random.normal(0, 1, (2, 2))
+        A_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
+        B_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
 
         H = (A_single + 1j * B_single)
-        H = (H + H.conj().T)/np.sqrt(2)
+        self.H_single = (H + H.conj().T)/2
 
-        self.U_single = expm(-1j * self.eps * H)
+        self.U_single = expm(-1j * self.eps * self.H_single)
 
-        A_pair = np.random.normal(0, 1, (4, 4))
-        B_pair = np.random.normal(0, 1, (4, 4))
+        A_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
+        B_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
 
         H = (A_pair + 1j * B_pair)
-        H = (H + H.conj().T)/np.sqrt(4)
+        self.H_pair = (H + H.conj().T)/2
 
-        self.U_pair = expm(-1j * self.eps * H)
+        self.U_pair = expm(-1j * self.eps * self.H_pair)
+
 
     def set_eps(self, eps):
         self.eps = eps
-        self.U = expm(-1j * self.eps * self.H)
+        self.U_single = expm(-1j * self.eps * self.H_single)
+        self.U_pair = expm(-1j * self.eps * self.H_pair)
 
 
     def set_gate(self, gate):
         if hasattr(gate, "p"):
-            target_qubits = [gate.q, gate.p]
-            
+            target_qubits = [gate.q, gate.p]  
+        else:
+            target_qubits = [gate.q]
+
+        if len(target_qubits) == 1:
+            self.U = pad_unitary(self.U_single, self.n, target_qubits)
+        else:
+            self.U = pad_unitary(self.U_pair, self.n, target_qubits)
+
+
+
+class CliffordNoise:
+    def __init__(self, d=2, eps=0.01):
+        self.d = d
+        self.n = np.log2(d).astype(int)
+        self.eps = eps
+        self.initialize()
+        
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+
+        A_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
+        B_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
+
+        H = (A_single + 1j * B_single)
+        self.H_single = (H + H.conj().T)/2
+
+        self.U_single = expm(-1j * self.eps * self.H_single)
+
+        A_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
+        B_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
+
+        H = (A_pair + 1j * B_pair)
+        self.H_pair = (H + H.conj().T)/2
+
+        self.U_pair = expm(-1j * self.eps * self.H_pair)
+
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U_single = expm(-1j * self.eps * self.H_single)
+        self.U_pair = expm(-1j * self.eps * self.H_pair)
+
+
+    def set_gate(self, gate):
+        if hasattr(gate, "p"):
+            target_qubits = [gate.q, gate.p]  
         else:
             target_qubits = [gate.q]
 
