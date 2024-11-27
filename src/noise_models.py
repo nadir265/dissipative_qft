@@ -17,11 +17,9 @@ class HermitianNoise:
         A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
         B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
 
-        A = A/A.std()
-        B = B/B.std()
-
         H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(self.d)
+        self.H = (H + H.conj().T)
+        self.H = self.H/np.trace(self.H@self.H)
 
         self.U = expm(-1j * self.eps * self.H)
 
@@ -45,14 +43,11 @@ class LocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = kron(*[np.random.normal(0, 1, (2, 2)) for _ in range(self.n)]).astype(np.complex64)
-        B = kron(*[np.random.normal(0, 1, (2, 2)) for _ in range(self.n)]).astype(np.complex64)
-
-        A = A/A.std()
-        B = B/B.std()
+        A = kron(*[np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.n)]).astype(np.complex64)
+        B = kron(*[np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.n)]).astype(np.complex64)
 
         H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(self.d)
+        self.H = (H + H.conj().T)/np.sqrt(2)
 
         self.U = expm(-1j * self.eps * self.H)
 
@@ -76,22 +71,18 @@ class TwoLocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = [np.random.normal(0, 1, (4, 4)) for _ in range(self.n//2)]
-        B = [np.random.normal(0, 1, (4, 4)) for _ in range(self.n//2)]
+        A = [np.random.normal(0, 1/2, (4, 4)) for _ in range(self.n//2)]
+        B = [np.random.normal(0, 1/2, (4, 4)) for _ in range(self.n//2)]
 
         if self.n % 2 == 1:
-            A.append(np.random.normal(0, 1, (2, 2)))
-            B.append(np.random.normal(0, 1, (2, 2)))
+            A.append(np.random.normal(0, 1/np.sqrt(2), (2, 2)))
+            B.append(np.random.normal(0, 1/np.sqrt(2), (2, 2)))
 
         A = kron(*A).astype(np.complex64)
         B = kron(*B).astype(np.complex64)
 
-        A = A/A.std()
-        B = B/B.std()
-
         H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(self.d)
-
+        self.H = (H + H.conj().T)/np.sqrt(2)
         self.U = expm(-1j * self.eps * self.H)
 
     def set_eps(self, eps):
