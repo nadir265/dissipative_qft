@@ -14,12 +14,11 @@ class HermitianNoise:
         return rho
 
     def initialize(self):
-        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
-        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)
+        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
+        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
 
         H = (A + 1j * B)
-        self.H = (H + H.conj().T)
-        self.H = self.H/np.trace(self.H@self.H)
+        self.H = (H + H.conj().T)/np.sqrt(2)
 
         self.U = expm(-1j * self.eps * self.H)
 
