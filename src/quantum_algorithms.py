@@ -1,6 +1,7 @@
 import numpy as np
 from copy import copy, deepcopy
 from quantum_gates import *
+from quantum_tools import echo_fidelity, generate_state
 from tqdm.notebook import tqdm
 
 

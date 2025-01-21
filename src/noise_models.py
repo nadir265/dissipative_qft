@@ -3,22 +3,30 @@ from scipy.linalg import expm
 from quantum_tools import *
 from quantum_gates import pad_unitary
 
+
 class HermitianNoise:
-    def __init__(self, d=2, eps=0.01):
+    def __init__(self, d=2, eps=0.01, resample=False):
         self.d = d
         self.eps = eps
+        self.resample = resample
         self.initialize()
 
     def __call__(self, rho):
+        if self.resample:
+            self.initialize()
         rho = self.U @ rho @ self.U.conj().T
         return rho
 
     def initialize(self):
-        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
-        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
+        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64) / np.sqrt(
+            self.d
+        )
+        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64) / np.sqrt(
+            self.d
+        )
 
-        H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(2)
+        H = A + 1j * B
+        self.H = (H + H.conj().T) / np.sqrt(2)
 
         self.U = expm(-1j * self.eps * self.H)
 
@@ -28,6 +36,70 @@ class HermitianNoise:
 
     def set_gate(self, gate):
         pass
+
+
+class KrausMap:
+    def __init__(self, d=2, rank=1, resample=False):
+        self.d = d
+        self.rank = rank
+        self.initialize()
+        self.resample = resample
+
+    def __call__(self, state):
+        if self.resample:
+            self.initialize()
+        state = np.expand_dims(state, axis=1)
+        Kstate = np.matmul(self.kraus, state)
+        KstateK = np.matmul(Kstate, np.transpose(self.kraus.conj(), axes=(0, 1, 3, 2)))
+        state = np.sum(KstateK, axis=1)
+
+        return state
+
+    def initialize(self):
+        U = generate_unitary(self.rank * self.d, self.d).astype(np.complex64)
+        self.kraus = U[:, : self.d].reshape(1, self.rank, self.d, self.d)
+
+    def set_gate(self, gate):
+        pass
+
+
+class NoiseModel:
+    def __init__(
+        self,
+        hermitian_noise=None,
+        kraus_map=None,
+        delta=0.5,
+        concat_kraus=False,
+        regenerate=False,
+    ):
+        self.hermitian_noise = hermitian_noise
+        self.kraus_map = kraus_map
+        self.delta = delta
+        self.concat_kraus = concat_kraus
+        self.regenerate = regenerate
+
+    def __call__(self, gate):
+        quantum_channel = gate
+
+        if self.hermitian_noise is not None:
+            self.hermitian_noise.set_gate(gate)
+            noise_channel = self.hermitian_noise
+        else:
+            noise_channel = IdentityChannel()
+
+        if self.kraus_map is not None:
+            self.kraus_map.set_gate(gate)
+            noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.delta)
+
+        quantum_channel = ConcatChannel(noise_channel, quantum_channel)
+
+        return quantum_channel
+
+    def initialize(self):
+        if self.hermitian_noise is not None:
+            self.hermitian_noise.initialize()
+        if self.kraus_map is not None:
+            self.kraus_map.initialize()
 
 
 class LocalHermitianNoise:
@@ -42,11 +114,15 @@ class LocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = kron(*[np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.n)]).astype(np.complex64)
-        B = kron(*[np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.n)]).astype(np.complex64)
+        A = kron(
+            *[np.random.normal(0, 1 / np.sqrt(2), (2, 2)) for _ in range(self.n)]
+        ).astype(np.complex64)
+        B = kron(
+            *[np.random.normal(0, 1 / np.sqrt(2), (2, 2)) for _ in range(self.n)]
+        ).astype(np.complex64)
 
-        H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(2)
+        H = A + 1j * B
+        self.H = (H + H.conj().T) / np.sqrt(2)
 
         self.U = expm(-1j * self.eps * self.H)
 
@@ -70,18 +146,18 @@ class TwoLocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = [np.random.normal(0, 1/2, (4, 4)) for _ in range(self.n//2)]
-        B = [np.random.normal(0, 1/2, (4, 4)) for _ in range(self.n//2)]
+        A = [np.random.normal(0, 1 / 2, (4, 4)) for _ in range(self.n // 2)]
+        B = [np.random.normal(0, 1 / 2, (4, 4)) for _ in range(self.n // 2)]
 
         if self.n % 2 == 1:
-            A.append(np.random.normal(0, 1/np.sqrt(2), (2, 2)))
-            B.append(np.random.normal(0, 1/np.sqrt(2), (2, 2)))
+            A.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
+            B.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
 
         A = kron(*A).astype(np.complex64)
         B = kron(*B).astype(np.complex64)
 
-        H = (A + 1j * B)
-        self.H = (H + H.conj().T)/np.sqrt(2)
+        H = A + 1j * B
+        self.H = (H + H.conj().T) / np.sqrt(2)
         self.U = expm(-1j * self.eps * self.H)
 
     def set_eps(self, eps):
@@ -90,7 +166,6 @@ class TwoLocalHermitianNoise:
 
     def set_gate(self, gate):
         pass
-
 
 
 class PairWiseHermitianNoise:
@@ -99,7 +174,6 @@ class PairWiseHermitianNoise:
         self.n = np.log2(d).astype(int)
         self.eps = eps
         self.initialize()
-        
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T
@@ -107,32 +181,30 @@ class PairWiseHermitianNoise:
 
     def initialize(self):
 
-        A_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
-        B_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
+        A_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
+        B_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
 
-        H = (A_single + 1j * B_single)
-        self.H_single = (H + H.conj().T)/2
+        H = A_single + 1j * B_single
+        self.H_single = (H + H.conj().T) / 2
 
         self.U_single = expm(-1j * self.eps * self.H_single)
 
-        A_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
-        B_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
+        A_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
+        B_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
 
-        H = (A_pair + 1j * B_pair)
-        self.H_pair = (H + H.conj().T)/2
+        H = A_pair + 1j * B_pair
+        self.H_pair = (H + H.conj().T) / 2
 
         self.U_pair = expm(-1j * self.eps * self.H_pair)
-
 
     def set_eps(self, eps):
         self.eps = eps
         self.U_single = expm(-1j * self.eps * self.H_single)
         self.U_pair = expm(-1j * self.eps * self.H_pair)
 
-
     def set_gate(self, gate):
         if hasattr(gate, "p"):
-            target_qubits = [gate.q, gate.p]  
+            target_qubits = [gate.q, gate.p]
         else:
             target_qubits = [gate.q]
 
@@ -140,7 +212,6 @@ class PairWiseHermitianNoise:
             self.U = pad_unitary(self.U_single, self.n, target_qubits)
         else:
             self.U = pad_unitary(self.U_pair, self.n, target_qubits)
-
 
 
 class CliffordNoise:
@@ -149,7 +220,6 @@ class CliffordNoise:
         self.n = np.log2(d).astype(int)
         self.eps = eps
         self.initialize()
-        
 
     def __call__(self, rho):
         rho = self.U @ rho @ self.U.conj().T
@@ -157,32 +227,30 @@ class CliffordNoise:
 
     def initialize(self):
 
-        A_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
-        B_single = np.random.normal(0, 1, (2, 2))/np.sqrt(2)
+        A_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
+        B_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
 
-        H = (A_single + 1j * B_single)
-        self.H_single = (H + H.conj().T)/2
+        H = A_single + 1j * B_single
+        self.H_single = (H + H.conj().T) / 2
 
         self.U_single = expm(-1j * self.eps * self.H_single)
 
-        A_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
-        B_pair = np.random.normal(0, 1, (4, 4))/np.sqrt(4)
+        A_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
+        B_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
 
-        H = (A_pair + 1j * B_pair)
-        self.H_pair = (H + H.conj().T)/2
+        H = A_pair + 1j * B_pair
+        self.H_pair = (H + H.conj().T) / 2
 
         self.U_pair = expm(-1j * self.eps * self.H_pair)
-
 
     def set_eps(self, eps):
         self.eps = eps
         self.U_single = expm(-1j * self.eps * self.H_single)
         self.U_pair = expm(-1j * self.eps * self.H_pair)
 
-
     def set_gate(self, gate):
         if hasattr(gate, "p"):
-            target_qubits = [gate.q, gate.p]  
+            target_qubits = [gate.q, gate.p]
         else:
             target_qubits = [gate.q]
 
@@ -191,68 +259,6 @@ class CliffordNoise:
         else:
             self.U = pad_unitary(self.U_pair, self.n, target_qubits)
 
-
-
-class KrausMap:
-    def __init__(self, d=2, rank=1):
-        self.d = d
-        self.rank = rank
-        self.initialize()
-
-    def __call__(self, state):
-        state = np.expand_dims(state, axis=1)
-        Kstate = np.matmul(self.kraus, state)
-        KstateK = np.matmul(Kstate, np.transpose(self.kraus.conj(), axes=(0, 1, 3, 2)))
-        state = np.sum(KstateK, axis=1)
-
-        return state
-
-    def initialize(self):
-        U = generate_unitary(self.rank * self.d, self.d).astype(np.complex64)
-        self.kraus = U[:, : self.d].reshape(1, self.rank, self.d, self.d)
-
-    def set_gate(self, gate):
-        pass
-
-class NoiseModel:
-    def __init__(
-        self,
-        hermitian_noise=None,
-        kraus_map=None,
-        delta=0.5,
-        concat_kraus=False,
-        regenerate=False,
-    ):
-        self.hermitian_noise = hermitian_noise
-        self.kraus_map = kraus_map
-        self.delta = delta
-        self.concat_kraus = concat_kraus
-        self.regenerate = regenerate
-
-    def __call__(self, gate):
-        quantum_channel = gate
-        
-        
-
-        if self.hermitian_noise is not None:
-            self.hermitian_noise.set_gate(gate)
-            noise_channel = self.hermitian_noise
-        else:
-            noise_channel = IdentityChannel()
-
-        if self.kraus_map is not None:
-            self.kraus_map.set_gate(gate)
-            noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.delta)
-
-        quantum_channel = ConcatChannel(noise_channel, quantum_channel)
-
-        return quantum_channel
-
-    def initialize(self):
-        if self.hermitian_noise is not None:
-            self.hermitian_noise.initialize()
-        if self.kraus_map is not None:
-            self.kraus_map.initialize()
 
 class NonMarkovianNoise:
     def __init__(self, d=2, alpha=0.01, beta=0.01, rank=1):

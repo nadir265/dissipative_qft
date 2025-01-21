@@ -1,0 +1,65 @@
+import numpy as np
+from quantum_algorithms import QFT, IQFT
+from noise_models import NoiseModel, HermitianNoise, KrausMap
+from quantum_tools import echo_fidelity, generate_state
+
+
+def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
+    d = 2**n
+    qft_ideal = QFT(n)
+    qft = QFT(n, noise_model)
+    iqft = IQFT(n, noise_model, verbose=False)
+
+    state = generate_state(N, d)
+    state_ideal = qft_ideal(state)
+    state_qft = qft(state)
+    fid_list_qft = echo_fidelity(state_ideal, state_qft)
+    del state_qft
+    state_iqft = iqft(state)
+    fid_list_iqft = echo_fidelity(state_ideal, state_iqft)
+
+    if square_root:
+        state_ideal = np.sqrt(fid_list_qft)
+        state_iqft = np.sqrt(fid_list_iqft)
+
+    if log:
+        state_ideal = np.log(fid_list_qft)
+        state_iqft = np.log(fid_list_iqft)
+
+    fid_mean_qft = np.mean(fid_list_qft)
+    fid_std_qft = np.std(fid_list_qft)
+    fid_mean_iqft = np.mean(fid_list_iqft)
+    fid_std_iqft = np.std(fid_list_iqft)
+
+    return fid_mean_qft, fid_std_qft, fid_mean_iqft, fid_std_iqft
+
+
+class Runner:
+
+    def __init__(self, eps, delta, n, N, rank=1):
+        self.eps = eps
+        self.delta = delta
+        self.n = n
+        self.N = N
+        self.d = 2**n
+        self.noise_model = NoiseModel(
+            hermitian_noise=HermitianNoise(d=self.d, eps=self.eps),
+            kraus_map=KrausMap(
+                d=self.d,
+                rank=rank,
+            ),
+            delta=self.delta,
+        )
+
+    def __call__(self):
+        fid_qft_mean, fid_qft_std, fid_iqft_mean, fid_iqft_std = qft_vs_iqft(
+            n=self.n, noise_model=self.noise_model, N=self.N
+        )
+
+        return fid_qft_mean, fid_qft_std, fid_iqft_mean, fid_iqft_std
+
+    def set_eps(self, eps):
+        self.noise_model.hermitian_noise.set_eps(eps)
+
+    def set_delta(self, delta):
+        self.noise_model.delta = delta
