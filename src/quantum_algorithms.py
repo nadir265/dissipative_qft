@@ -75,3 +75,31 @@ class IQFT:
         for gate in self.gates:
             U = gate.get_unitary() @ U
         return U
+
+
+class Identity:
+    def __init__(self, n, L, noise_model=None, verbose=False):
+        self.n = n
+        self.noise_model = noise_model
+        self.verbose = verbose
+
+        self.gates = []
+        for _ in range(L):
+            self.gates.append(Identity(n, 0))
+
+    def __call__(self, state):
+        if self.verbose:
+            decorator = tqdm
+        else:
+            decorator = lambda x: x
+        for gate in decorator(self.gates):
+            if self.noise_model is not None:
+                gate = self.noise_model(gate)
+            state = gate(state)
+        return state
+
+    def get_unitary(self):
+        U = np.eye(2**self.n)
+        for gate in self.gates:
+            U = gate.get_unitary() @ U
+        return U

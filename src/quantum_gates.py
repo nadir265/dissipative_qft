@@ -59,7 +59,6 @@ def pad_unitary(U, n, target_qubits):
     d1 = 2**q1
 
     d2 = 2 ** (n - q1 - len(target_qubits))
-    
 
     U = np.kron(np.eye(d1), U)
     U = np.kron(U, np.eye(d2))
@@ -108,6 +107,19 @@ class Hadamard:
     def get_unitary(self):
         U = np.array([[1, 1], [1, -1]], dtype=np.complex64) / np.sqrt(2)
         U = pad_unitary(U, self.n, self.q)
+        return U
+
+
+class Identity:
+    def __init__(self, n, q):
+        self.n = n
+        self.q = q
+
+    def __call__(self, rho, inverse=False):
+        return rho
+
+    def get_unitary(self):
+        U = np.eye(2**self.n, dtype=np.complex64)
         return U
 
 

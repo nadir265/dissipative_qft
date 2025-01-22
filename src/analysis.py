@@ -19,12 +19,12 @@ def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
     fid_list_iqft = echo_fidelity(state_ideal, state_iqft)
 
     if square_root:
-        state_ideal = np.sqrt(fid_list_qft)
-        state_iqft = np.sqrt(fid_list_iqft)
+        fid_list_qft = np.sqrt(fid_list_qft)
+        fid_list_iqft = np.sqrt(fid_list_iqft)
 
     if log:
-        state_ideal = np.log(fid_list_qft)
-        state_iqft = np.log(fid_list_iqft)
+        fid_list_qft = np.log(fid_list_qft)
+        fid_list_iqft = np.log(fid_list_iqft)
 
     fid_mean_qft = np.mean(fid_list_qft)
     fid_std_qft = np.std(fid_list_qft)
