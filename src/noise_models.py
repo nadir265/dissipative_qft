@@ -18,15 +18,12 @@ class HermitianNoise:
         return rho
 
     def initialize(self):
-        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64) / np.sqrt(
-            self.d
+        A = np.random.normal(0, 1/self.d, (self.d, self.d)).astype(np.complex64)
         )
-        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64) / np.sqrt(
-            self.d
-        )
+        B = np.random.normal(0, 1/self.d, (self.d, self.d)).astype(np.complex64)
 
         H = A + 1j * B
-        self.H = (H + H.conj().T) / np.sqrt(2)
+        self.H = (H + H.conj().T) / 2
 
         self.U = expm(-1j * self.eps * self.H)
 
@@ -114,21 +111,20 @@ class LocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = kron(
-            *[np.random.normal(0, 1 / np.sqrt(2), (2, 2)) for _ in range(self.n)]
-        ).astype(np.complex64)
-        B = kron(
-            *[np.random.normal(0, 1 / np.sqrt(2), (2, 2)) for _ in range(self.n)]
-        ).astype(np.complex64)
+        A_list = [np.random.normal(0, 1 / (2*self.n), (2, 2)) for _ in range(self.n)]
+        B_list = [np.random.normal(0, 1 / (2*self.n), (2, 2)) for _ in range(self.n)]
+        
+        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
+        self.H_list = [(H + H.conj().T) / 2 for H in H_list]
+        U_list = [expm(-1j * self.eps * H) for H in self.H_list]
 
-        H = A + 1j * B
-        self.H = (H + H.conj().T) / np.sqrt(2)
-
-        self.U = expm(-1j * self.eps * self.H)
+        self.U = kron(*U_list)
 
     def set_eps(self, eps):
         self.eps = eps
-        self.U = expm(-1j * self.eps * self.H)
+        U_list = [expm(-1j * self.eps * H) for H in self.H_list]
+
+        self.U = kron(*U_list)
 
     def set_gate(self, gate):
         pass
