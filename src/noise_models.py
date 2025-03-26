@@ -18,9 +18,9 @@ class HermitianNoise:
         return rho
 
     def initialize(self):
-        A = np.random.normal(0, 1/self.d, (self.d, self.d)).astype(np.complex64)
-        )
-        B = np.random.normal(0, 1/self.d, (self.d, self.d)).astype(np.complex64)
+        A = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
+        
+        B = np.random.normal(0, 1, (self.d, self.d)).astype(np.complex64)/np.sqrt(self.d)
 
         H = A + 1j * B
         self.H = (H + H.conj().T) / 2
@@ -111,8 +111,8 @@ class LocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A_list = [np.random.normal(0, 1 / (2*self.n), (2, 2)) for _ in range(self.n)]
-        B_list = [np.random.normal(0, 1 / (2*self.n), (2, 2)) for _ in range(self.n)]
+        A_list = [np.random.normal(0, 1, (2, 2))/(np.sqrt(2)*self.n) for _ in range(self.n)]
+        B_list = [np.random.normal(0, 1, (2, 2))/(np.sqrt(2)*self.n) for _ in range(self.n)]
         
         H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
         self.H_list = [(H + H.conj().T) / 2 for H in H_list]
@@ -142,19 +142,18 @@ class TwoLocalHermitianNoise:
         return rho
 
     def initialize(self):
-        A = [np.random.normal(0, 1 / 2, (4, 4)) for _ in range(self.n // 2)]
-        B = [np.random.normal(0, 1 / 2, (4, 4)) for _ in range(self.n // 2)]
+        A_list = [np.random.normal(0, 1 / (2*self.n), (4, 4)) for _ in range(self.n // 2)]
+        B_list = [np.random.normal(0, 1 / (2*self.n), (4, 4)) for _ in range(self.n // 2)]
 
         if self.n % 2 == 1:
-            A.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
-            B.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
+            A_list.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
+            B_list.append(np.random.normal(0, 1 / np.sqrt(2), (2, 2)))
 
-        A = kron(*A).astype(np.complex64)
-        B = kron(*B).astype(np.complex64)
+        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
+        self.H_list = [(H + H.conj().T) / 2 for H in H_list]
+        U_list = [expm(-1j * self.eps * H) for H in self.H_list]
 
-        H = A + 1j * B
-        self.H = (H + H.conj().T) / np.sqrt(2)
-        self.U = expm(-1j * self.eps * self.H)
+        self.U = kron(*U_list)
 
     def set_eps(self, eps):
         self.eps = eps
