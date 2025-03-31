@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.linalg import expm
 from quantum_tools import *
-from quantum_gates import pad_unitary
+from quantum_gates import pad_unitary, swap_unitary
 
 
 class NoiseModel:
@@ -207,7 +207,6 @@ class NNHermitianNoise:
         pass
 
 
-
 class GateWiseHermitianNoise:
     def __init__(self, d=2, eps=0.01):
         self.d = d
@@ -252,6 +251,155 @@ class GateWiseHermitianNoise:
             self.U = pad_unitary(self.U_single, self.n, target_qubits)
         else:
             self.U = pad_unitary(self.U_pair, self.n, target_qubits)
+
+
+
+class GlobalTwoLocalHermitianNoise:
+    def __init__(self, d=2, eps=0.01):
+        self.d = d
+        self.n = np.log2(d).astype(int)
+        self.eps = eps
+        self.initialize()
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+   
+        A_list = [np.random.normal(0, 1 / 2, (4, 4)) 
+                  for _ in range((self.n*(self.n - 1)) // 2)]
+        B_list = [np.random.normal(0, 1 / 2, (4, 4)) 
+                  for _ in range((self.n*(self.n - 1)) // 2)]
+
+        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
+        H_list = [(H + H.conj().T) / (2*np.sqrt(len(H_list))) for H in H_list]
+
+        self.H = 0
+
+        for i in range(self.n):
+            for j in range(i+1, self.n):
+                H = H_list.pop(0)
+                I_pre = np.eye(2 ** i) 
+                I_post = np.eye(2 ** (self.n - i - 2))
+                H = kron(*[I_pre, H, I_post])
+                if j != i + 1:
+                    swap = swap_unitary(self.n, i + 1, j)
+                    H = swap @ H @ swap
+                
+                self.H += H
+
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_gate(self, gate):
+        pass
+
+
+import numpy as np
+from scipy.linalg import expm
+from itertools import combinations
+from functools import reduce
+
+def kron(*args):
+    """Sequential Kronecker product of the arguments."""
+    return reduce(np.kron, args)
+
+def permutation_unitary(n, sigma):
+    """
+    Construct the permutation unitary for an n-qubit Hilbert space given a permutation sigma.
+    
+    sigma is a list of length n where sigma[i] is the new position of qubit i.
+    The unitary P acts on computational basis states as:
+       P |b_0, b_1, ..., b_{n-1}⟩ = |b_{sigma^{-1}(0)}, b_{sigma^{-1}(1)}, ..., b_{sigma^{-1}(n-1)}⟩.
+    (Equivalently, qubit i is moved to position sigma[i].)
+    """
+    dim = 2**n
+    P = np.zeros((dim, dim), dtype=complex)
+    for i in range(dim):
+        # Represent i as a binary string of length n.
+        bits = list(np.binary_repr(i, width=n))
+        bits = [int(b) for b in bits]
+        new_bits = [None] * n
+        # For each original qubit position, place its bit into the new location.
+        for orig in range(n):
+            new_pos = sigma[orig]
+            new_bits[new_pos] = bits[orig]
+        new_index = int("".join(str(b) for b in new_bits), 2)
+        P[new_index, i] = 1
+    return P
+
+class GlobalKLocalHermitianNoise:
+    def __init__(self, d=2, eps=0.01, k=2):
+        """
+        Parameters:
+          d   : The dimension of the full Hilbert space (should equal 2^n).
+          eps : The strength parameter.
+          k   : Locality of each term (k-local). For example, k=2 for two-qubit terms.
+        """
+        self.d = d
+        self.n = int(np.log2(d))  # Total number of qubits.
+        self.eps = eps
+        self.k = k
+        self.initialize()
+
+    def __call__(self, rho):
+        return self.U @ rho @ self.U.conj().T
+
+    def initialize(self):
+        # Get all combinations of k qubits out of n (each combination is a tuple of indices in sorted order).
+        qubit_combinations = list(combinations(range(self.n), self.k))
+        num_terms = len(qubit_combinations)
+        
+        # Generate random 2^k x 2^k matrices and make them Hermitian.
+        A_list = [np.random.normal(0, 1/np.sqrt(2**self.k), (2**self.k, 2**self.k)) for _ in range(num_terms)]
+        B_list = [np.random.normal(0, 1/np.sqrt(2**self.k), (2**self.k, 2**self.k)) for _ in range(num_terms)]
+        H_list = [A + 1j * B for A, B in zip(A_list, B_list)]
+        H_list = [(H + H.conj().T) / (2 * np.sqrt(num_terms)) for H in H_list]
+        
+        self.H = 0
+        for idx, qubits in enumerate(qubit_combinations):
+            H_term = H_list[idx]
+            # We embed H_term on a contiguous block starting at m, where m is the smallest qubit in the combination.
+            m = qubits[0]
+            I_pre = np.eye(2**m)
+            I_post = np.eye(2**(self.n - m - self.k))
+            H_embedded = kron(I_pre, H_term, I_post)
+            
+            # Now, the embedded operator acts on qubits m, m+1, ..., m+k-1.
+            # We want it to act on the qubits in the tuple "qubits" (which might not be contiguous).
+            # To do this we construct a permutation sigma for all n qubits.
+            # The idea is to remap the contiguous block indices [m, m+1, ..., m+k-1] to the desired positions in "qubits".
+            # For indices in the block, set: sigma[m+j] = qubits[j] for j=0,...,k-1.
+            # (Since qubits is sorted, qubits[0] == m already, so that entry is fixed.)
+            sigma = list(range(self.n))  # start with the identity permutation
+            for j in range(self.k):
+                sigma[m + j] = qubits[j]
+            # For the remaining indices (those not in the contiguous block),
+            # assign them to the positions not occupied by the target "qubits" in an order-preserving way.
+            block_indices = set(range(m, m + self.k))
+            remaining_positions = sorted(set(range(self.n)) - block_indices)
+            remaining_targets = sorted(set(range(self.n)) - set(qubits))
+            for pos, target in zip(remaining_positions, remaining_targets):
+                sigma[pos] = target
+            
+            # Build the full permutation unitary and apply it.
+            P = permutation_unitary(self.n, sigma)
+            H_embedded = P @ H_embedded @ P.conj().T
+            self.H += H_embedded
+        
+        # Exponentiate to get the overall unitary.
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_gate(self, gate):
+        pass
 
 
 class CliffordNoise:
