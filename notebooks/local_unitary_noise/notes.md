@@ -8,4 +8,6 @@ Architecture?!
 
 Should we models swaps?!
 
-1D chain vs 2D chain
+1D chain vs 2D chain?
+
+
