@@ -4,6 +4,16 @@ from noise_models import NoiseModel, HermitianNoise, KrausMap
 from quantum_tools import echo_fidelity, generate_state
 
 
+def curve(delta, include_cubic = True):
+    if include_cubic:
+        def f(n, a, b, c):
+            return np.exp(-delta**2*(a*n**3 + b*n**2 + c*n))
+    else:
+        def f(n, b, c):
+            return np.exp(-delta**2*(b*n**2 + c*n))
+    return f
+
+
 def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
     d = 2**n
     qft_ideal = QFT(n)

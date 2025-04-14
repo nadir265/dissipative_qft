@@ -207,6 +207,52 @@ class NNHermitianNoise:
         pass
 
 
+class GlobalTwoLocalHermitianNoise:
+    def __init__(self, d=2, eps=0.01):
+        self.d = d
+        self.n = np.log2(d).astype(int)
+        self.eps = eps
+        self.initialize()
+
+    def __call__(self, rho):
+        rho = self.U @ rho @ self.U.conj().T
+        return rho
+
+    def initialize(self):
+   
+        A_list = [np.random.normal(0, 1 / 2, (4, 4)) 
+                  for _ in range((self.n*(self.n - 1)) // 2)]
+        B_list = [np.random.normal(0, 1 / 2, (4, 4)) 
+                  for _ in range((self.n*(self.n - 1)) // 2)]
+
+        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
+        H_list = [(H + H.conj().T) / (2*np.sqrt(len(H_list))) for H in H_list]
+
+        self.H = 0
+
+        for i in range(self.n):
+            for j in range(i+1, self.n):
+                H = H_list.pop(0)
+                I_pre = np.eye(2 ** i) 
+                I_post = np.eye(2 ** (self.n - i - 2))
+                H = kron(*[I_pre, H, I_post])
+                if j != i + 1:
+                    swap = swap_unitary(self.n, i + 1, j)
+                    H = swap @ H @ swap
+                
+                self.H += H
+
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_eps(self, eps):
+        self.eps = eps
+        self.U = expm(-1j * self.eps * self.H)
+
+    def set_gate(self, gate):
+        pass
+
+
+
 class GateWiseHermitianNoise:
     def __init__(self, d=2, eps=0.01):
         self.d = d
@@ -253,60 +299,14 @@ class GateWiseHermitianNoise:
             self.U = pad_unitary(self.U_pair, self.n, target_qubits)
 
 
-
-class GlobalTwoLocalHermitianNoise:
-    def __init__(self, d=2, eps=0.01):
-        self.d = d
-        self.n = np.log2(d).astype(int)
-        self.eps = eps
-        self.initialize()
-
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
-        return rho
-
-    def initialize(self):
-   
-        A_list = [np.random.normal(0, 1 / 2, (4, 4)) 
-                  for _ in range((self.n*(self.n - 1)) // 2)]
-        B_list = [np.random.normal(0, 1 / 2, (4, 4)) 
-                  for _ in range((self.n*(self.n - 1)) // 2)]
-
-        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
-        H_list = [(H + H.conj().T) / (2*np.sqrt(len(H_list))) for H in H_list]
-
-        self.H = 0
-
-        for i in range(self.n):
-            for j in range(i+1, self.n):
-                H = H_list.pop(0)
-                I_pre = np.eye(2 ** i) 
-                I_post = np.eye(2 ** (self.n - i - 2))
-                H = kron(*[I_pre, H, I_post])
-                if j != i + 1:
-                    swap = swap_unitary(self.n, i + 1, j)
-                    H = swap @ H @ swap
-                
-                self.H += H
-
-        self.U = expm(-1j * self.eps * self.H)
-
-    def set_eps(self, eps):
-        self.eps = eps
-        self.U = expm(-1j * self.eps * self.H)
-
-    def set_gate(self, gate):
-        pass
-
-
 import numpy as np
 from scipy.linalg import expm
 from itertools import combinations
 from functools import reduce
 
-def kron(*args):
-    """Sequential Kronecker product of the arguments."""
-    return reduce(np.kron, args)
+#def kron(*args):
+#    """Sequential Kronecker product of the arguments."""
+#    return reduce(np.kron, args)
 
 def permutation_unitary(n, sigma):
     """
@@ -402,11 +402,12 @@ class GlobalKLocalHermitianNoise:
         pass
 
 
-class CliffordNoise:
-    def __init__(self, d=2, eps=0.01):
+class StringHermitianNoise:
+    def __init__(self, d=2, eps=0.01, num_terms=1):
         self.d = d
         self.n = np.log2(d).astype(int)
         self.eps = eps
+        self.num_terms = num_terms
         self.initialize()
 
     def __call__(self, rho):
@@ -414,64 +415,19 @@ class CliffordNoise:
         return rho
 
     def initialize(self):
+        A_list = [np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.num_terms*self.n)]
+        B_list = [np.random.normal(0, 1/np.sqrt(2), (2, 2)) for _ in range(self.num_terms*self.n)]
+        
+        H_list = [(A + 1j * B) for A, B in zip(A_list, B_list)]
+        H_list = [(H + H.conj().T) / 2 for H in H_list]
+        H_list = [kron(*H_list[i*self.n:(i+1)*self.n]) for i in range(self.num_terms)]
 
-        A_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
-        B_single = np.random.normal(0, 1, (2, 2)) / np.sqrt(2)
-
-        H = A_single + 1j * B_single
-        self.H_single = (H + H.conj().T) / 2
-
-        self.U_single = expm(-1j * self.eps * self.H_single)
-
-        A_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
-        B_pair = np.random.normal(0, 1, (4, 4)) / np.sqrt(4)
-
-        H = A_pair + 1j * B_pair
-        self.H_pair = (H + H.conj().T) / 2
-
-        self.U_pair = expm(-1j * self.eps * self.H_pair)
+        self.H = np.sum(H_list, axis=0)/np.sqrt(self.num_terms)
+        self.U = expm(-1j * self.eps * self.H) 
 
     def set_eps(self, eps):
         self.eps = eps
-        self.U_single = expm(-1j * self.eps * self.H_single)
-        self.U_pair = expm(-1j * self.eps * self.H_pair)
+        self.U = expm(-1j * self.eps * self.H)
 
     def set_gate(self, gate):
-        if hasattr(gate, "p"):
-            target_qubits = [gate.q, gate.p]
-        else:
-            target_qubits = [gate.q]
-
-        if len(target_qubits) == 1:
-            self.U = pad_unitary(self.U_single, self.n, target_qubits)
-        else:
-            self.U = pad_unitary(self.U_pair, self.n, target_qubits)
-
-
-class NonMarkovianNoise:
-    def __init__(self, d=2, alpha=0.01, beta=0.01, rank=1):
-        self.d = d
-        self.alpha = alpha
-        self.beta = beta
-        self.rank = rank
-        self.initialize()
-
-    def __call__(self, rho):
-        rho = self.U @ rho @ self.U.conj().T
-        return rho
-
-    def initialize(self):
-        A1 = np.random.normal(
-            0, 1 / np.sqrt(self.d), (self.d, self.d)
-        ) + 1j * np.random.normal(0, 1 / np.sqrt(self.d), (self.d, self.d))
-        H1 = (A1 + A1.conj().T) / 2
-        self.U1 = expm(-1j * self.alpha * H1)
-        self.U1 = np.kron(self.U1, np.eye(self.d * self.rank))
-
-        A2 = np.random.normal(
-            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
-        ) + 1j * np.random.normal(
-            0, 1 / np.sqrt(self.d * self.rank), (self.d * self.rank, self.d * self.rank)
-        )
-        H2 = (A2 + A2.conj().T) / 2
-        self.U2 = expm(-1j * self.beta * H2)
+        pass
