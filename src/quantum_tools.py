@@ -19,6 +19,7 @@ def quantum_state_fidelity(state1, state2):
 """
 
 def echo_fidelity(state1, state2):
+    """Consistent with |<psi|phi>|^2 when state1 = |psi><psi| and state2 = |phi><phi|"""
     if len(state1.shape) == 2:
         axis1 = 0
         axis2 = 1
