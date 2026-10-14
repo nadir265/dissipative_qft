@@ -1,7 +1,7 @@
 import numpy as np
 from quantum_algorithms import QFT, IQFT
-from noise_models import NoiseModel, HermitianNoise, KrausMap
-from quantum_tools import echo_fidelity, generate_state
+from noise_models import HermitianNoise, KrausMap, NoiseModel, NoiselessSwapNoiseModel
+from quantum_tools import echo_fidelity, generate_haar
 
 
 def curve(delta, include_cubic = True):
@@ -17,16 +17,19 @@ def curve(delta, include_cubic = True):
 def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
     d = 2**n
     qft_ideal = QFT(n)
+    iqft_ideal = IQFT(n, verbose=False)
     qft = QFT(n, noise_model)
     iqft = IQFT(n, noise_model, verbose=False)
 
-    state = generate_state(N, d)
-    state_ideal = qft_ideal(state)
+    state = generate_haar(N, d)
+    state_ideal_qft = qft_ideal(state)
     state_qft = qft(state)
-    fid_list_qft = echo_fidelity(state_ideal, state_qft)
+    fid_list_qft = echo_fidelity(state_ideal_qft, state_qft)
     del state_qft
+
+    state_ideal_iqft = iqft_ideal(state)
     state_iqft = iqft(state)
-    fid_list_iqft = echo_fidelity(state_ideal, state_iqft)
+    fid_list_iqft = echo_fidelity(state_ideal_iqft, state_iqft)
 
     if square_root:
         fid_list_qft = np.sqrt(fid_list_qft)
@@ -73,3 +76,21 @@ class Runner:
 
     def set_delta(self, delta):
         self.noise_model.delta = delta
+
+
+class RunnerNoiselessSwaps(Runner):
+
+    def __init__(self, eps, delta, n, N, rank=1):
+        self.eps = eps
+        self.delta = delta
+        self.n = n
+        self.N = N
+        self.d = 2**n
+        self.noise_model = NoiselessSwapNoiseModel(
+            hermitian_noise=HermitianNoise(d=self.d, eps=self.eps),
+            kraus_map=KrausMap(
+                d=self.d,
+                rank=rank,
+            ),
+            delta=self.delta,
+        )

@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.linalg import expm
 from quantum_tools import *
-from quantum_gates import pad_unitary, swap_unitary
+from quantum_gates import Swap, pad_unitary, swap_unitary
 
 
 class NoiseModel:
@@ -41,6 +41,13 @@ class NoiseModel:
             self.hermitian_noise.initialize()
         if self.kraus_map is not None:
             self.kraus_map.initialize()
+
+
+class NoiselessSwapNoiseModel(NoiseModel):
+    def __call__(self, gate):
+        if isinstance(gate, Swap):
+            return gate
+        return super().__call__(gate)
 
 
 class HermitianNoise:
