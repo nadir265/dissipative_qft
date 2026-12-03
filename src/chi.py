@@ -31,3 +31,22 @@ def chi_exact(algorithm, noise_after_gate=True):
     flat = np.array([P.ravel() for P in frames])
     overlaps = flat.conj() @ flat.T
     return N / (N + 1) * (np.sum(np.abs(overlaps) ** 2) - T**2) / N**2
+
+
+def chi_exact_lowmem(algorithm):
+    """Same as chi_exact(noise_after_gate=True), without storing all the frames.
+
+    Tr U(t,t') is accumulated by propagating M = G_t ... G_{t'+1} from each t'. Memory O(N^2),
+    time O(T^2 N^2) with sparse gates; usable up to n ~ 12.
+    """
+    from scipy import sparse
+    gates = [sparse.csr_matrix(g.get_unitary().astype(complex)) for g in algorithm.gates if not isinstance(g, Swap)]
+    N = gates[0].shape[0]
+    T = len(gates)
+    total = float(T)                       # t = t' terms, |Tr 1|^2 / N^2 = 1 each
+    for tp in range(T):
+        M = np.eye(N, dtype=complex)
+        for t in range(tp + 1, T):
+            M = gates[t] @ M               # U(t, t') in the frame numbering of chi_exact
+            total += 2 * abs(np.trace(M))**2 / N**2
+    return N / (N + 1) * (total - T**2 / N**2)
