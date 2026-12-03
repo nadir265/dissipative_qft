@@ -108,3 +108,28 @@ class IQFTPaper(IQFT):
 
         for q in range(n // 2):
             self.gates.append(Swap(n, q, n - q - 1))
+
+
+class QFTPaper(QFT):
+    """Standard QFT with the gate order of the paper, Eq. (sched):
+
+        block i = H_i, C_rot(i, i+1) ... C_rot(i, n-1)
+
+    followed by the bit-reversal SWAPs. Same unitary as QFT, which is its time-reversed,
+    relabelled version. With noise before each gate, QFT has the chi of the paper; with noise
+    after each gate (the convention of the paper), QFTPaper has it.
+    """
+
+    def __init__(self, n, noise_model=None, verbose=False):
+        self.n = n
+        self.noise_model = noise_model
+        self.verbose = verbose
+
+        self.gates = []
+        for i in range(n):
+            self.gates.append(Hadamard(n, i))
+            for j in range(i + 1, n):
+                self.gates.append(CRp(n, i, j, np.pi / 2 ** (j - i)))
+
+        for q in range(n // 2):
+            self.gates.append(Swap(n, q, n - q - 1))

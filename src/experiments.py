@@ -8,7 +8,7 @@ and `delta` is the dissipative weight kappa of the paper.
 """
 import numpy as np
 
-from quantum_algorithms import QFT, IQFT
+from quantum_algorithms import QFT, IQFT, QFTPaper, IQFTPaper
 from noise_models import HermitianNoise, KrausMap, NoiseModel, NoiselessSwapNoiseModel
 from quantum_tools import echo_fidelity, generate_haar, generate_state
 
@@ -16,17 +16,18 @@ from quantum_tools import echo_fidelity, generate_haar, generate_state
 # ----------------------------------------------------------------------------
 # Figs. 2 and 3: average fidelity of QFT and iQFT for a given noise model
 # ----------------------------------------------------------------------------
-def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
+def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False, qft_class=QFT, iqft_class=IQFT):
     """Mean and std (over N Haar-random inputs) of the fidelity of QFT and iQFT.
 
     The same noise_model object is used for both circuits. Its random matrices
     are drawn when it is constructed (and redrawn at every gate if resample=True).
+    qft_class, iqft_class: QFT, IQFT (stored v5 data) or QFTPaper, IQFTPaper (gate order of the paper).
     """
     d = 2**n
-    qft_ideal = QFT(n)
-    iqft_ideal = IQFT(n, verbose=False)
-    qft = QFT(n, noise_model)
-    iqft = IQFT(n, noise_model, verbose=False)
+    qft_ideal = qft_class(n)
+    iqft_ideal = iqft_class(n, verbose=False)
+    qft = qft_class(n, noise_model)
+    iqft = iqft_class(n, noise_model, verbose=False)
 
     state = generate_haar(N, d)
     state_ideal_qft = qft_ideal(state)
@@ -57,29 +58,38 @@ def qft_vs_iqft(n=None, noise_model=None, N=None, square_root=False, log=False):
 class FidelityRunner:
     """Fig. 3: one realisation of static unitary noise (eps) + Kraus noise (delta).
 
-    noiseless_swaps=False reproduces the stored Fig. 3 data, in which the two
-    final SWAPs of the n=4 circuits were also noisy (see README, known issues).
+    The defaults reproduce the stored v5 data of Fig. 3 (noisy final SWAPs, rank-1 Kraus map
+    fixed during the circuit, noise before each gate, gate also in the Kraus branch, IQFT).
+    The model of the paper is noiseless_swaps=True, noise_after_gate=True,
+    gate_in_kraus_branch=False, qft_class=QFTPaper, iqft_class=IQFTPaper; kraus_resample=True redraws the Kraus map
+    at every gate, the case in which Eq. (avg_fid_exact) is exact.
     """
 
-    def __init__(self, eps, delta, n, N, rank=1, noiseless_swaps=False):
+    def __init__(self, eps, delta, n, N, rank=1, noiseless_swaps=False, noise_after_gate=False,
+                 gate_in_kraus_branch=True, kraus_resample=False, qft_class=QFT, iqft_class=IQFT):
         self.eps = eps
         self.delta = delta
         self.n = n
         self.N = N
         self.d = 2**n
+        self.qft_class = qft_class
+        self.iqft_class = iqft_class
         model = NoiselessSwapNoiseModel if noiseless_swaps else NoiseModel
         self.noise_model = model(
             hermitian_noise=HermitianNoise(d=self.d, eps=self.eps),
             kraus_map=KrausMap(
                 d=self.d,
                 rank=rank,
+                resample=kraus_resample,
             ),
             delta=self.delta,
+            noise_after_gate=noise_after_gate,
+            gate_in_kraus_branch=gate_in_kraus_branch,
         )
 
     def __call__(self):
         fid_qft_mean, fid_qft_std, fid_iqft_mean, fid_iqft_std = qft_vs_iqft(
-            n=self.n, noise_model=self.noise_model, N=self.N
+            n=self.n, noise_model=self.noise_model, N=self.N, qft_class=self.qft_class, iqft_class=self.iqft_class
         )
 
         return fid_qft_mean, fid_qft_std, fid_iqft_mean, fid_iqft_std
