@@ -81,12 +81,28 @@ def _oklab_to_hex(lab):
     return '#' + ''.join(f'{int(round(255 * v)):02X}' for v in rgb)
 
 
+def _in_gamut(lab):
+    lms = np.linalg.solve(_M2, lab)**3
+    rgb = np.linalg.solve(_M1, lms)
+    return np.all(rgb >= -1e-6) and np.all(rgb <= 1 + 1e-6)
+
+
 def sequential(k, base=IQFT_COLOR, L_light=0.80, L_dark=0.27):
-    """k colours of one hue, light -> dark (chroma reduced towards the light end to stay in gamut)."""
+    """k colours of the hue of `base`, light -> dark.
+
+    Chroma is that of `base`, reduced only as much as needed to stay inside the sRGB gamut,
+    so that every step keeps the hue of the base colour.
+    """
     _, a, b = _hex_to_oklab(base)
     C, hue = np.hypot(a, b), np.arctan2(b, a)
     out = []
     for L in np.linspace(L_light, L_dark, k):
-        c = C * min(1.0, (1 - L) / (1 - 0.38) * 0.9)
-        out.append(_oklab_to_hex(np.array([L, c * np.cos(hue), c * np.sin(hue)])))
+        lo, hi = 0.0, C
+        for _ in range(40):            # largest in-gamut chroma <= C
+            mid = (lo + hi) / 2
+            if _in_gamut(np.array([L, mid * np.cos(hue), mid * np.sin(hue)])):
+                lo = mid
+            else:
+                hi = mid
+        out.append(_oklab_to_hex(np.array([L, lo * np.cos(hue), lo * np.sin(hue)])))
     return out
