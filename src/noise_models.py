@@ -2,8 +2,10 @@
 
 Notation: in the code `eps` is the coherent strength delta of the paper and
 `delta` (NoiseModel.delta) is the dissipative weight kappa of the paper.
-Each gate U is replaced by U o Phi, with
+Each gate U is replaced by U o Phi (noise before the gate, default) or by Phi o U
+(noise_after_gate=True, the convention of the paper, U_t -> e^{-i delta V} U_t), with
     Phi(rho) = (1 - kappa) e^{-i delta V} rho e^{i delta V} + kappa sum_mu K_mu rho K_mu^dag .
+The two conventions differ only by a shift of one gate step (a boundary effect in chi).
 """
 import numpy as np
 from scipy.linalg import expm
@@ -19,12 +21,14 @@ class NoiseModel:
         delta=0.5,
         concat_kraus=False,
         regenerate=False,
+        noise_after_gate=False,
     ):
         self.hermitian_noise = hermitian_noise
         self.kraus_map = kraus_map
         self.delta = delta
         self.concat_kraus = concat_kraus
         self.regenerate = regenerate
+        self.noise_after_gate = noise_after_gate
 
     def __call__(self, gate):
         quantum_channel = gate
@@ -39,7 +43,10 @@ class NoiseModel:
             self.kraus_map.set_gate(gate)
             noise_channel = DilutedChannel(noise_channel, self.kraus_map, self.delta)
 
-        quantum_channel = ConcatChannel(noise_channel, quantum_channel)
+        if self.noise_after_gate:
+            quantum_channel = ConcatChannel(quantum_channel, noise_channel)
+        else:
+            quantum_channel = ConcatChannel(noise_channel, quantum_channel)
 
         return quantum_channel
 
