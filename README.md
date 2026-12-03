@@ -63,6 +63,7 @@ Pickled `.data` files: `[F_QFT, std_QFT, F_iQFT, std_iQFT]` as functions of $n$.
    the simulated circuit is equivalent to applying the $R_{ij}$ *before* the $G_{ij}$. Both orders implement the QFT exactly,
    but the coherent exponent $\chi$ of the simulated circuit is about 5% smaller (e.g. $\chi = 21.00$ instead of $22.07$ at $n=4$).
    The standard QFT is the mirror image of Eq. (sched) and has exactly the same $\chi$.
+   `IQFTPaper` (in `src/quantum_algorithms.py`) implements the order of the paper; `IQFT` is kept to reproduce the stored data.
 2. **Fig. 3 uses noisy SWAPs.** Its data were produced before the SWAP fix (`FidelityRunner(noiseless_swaps=False)`),
    and the theory curve uses $T = 12$ and $18$ for $n=4$ (10 and 16 gates + 2 SWAPs).
 3. **Kraus rank 1.** All simulations use `KrausMap(rank=1)`, i.e. a Haar-random unitary in the dissipative branch.

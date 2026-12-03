@@ -4,7 +4,7 @@ The noise model, if given, wraps every gate in self.gates (including the final
 SWAPs unless NoiselessSwapNoiseModel is used).
 """
 import numpy as np
-from quantum_gates import Hadamard, CRp, GGate, RGate, Swap
+from quantum_gates import Hadamard, CRp, GGate, RGate, GGatePaper, RGatePaper, Swap
 from tqdm.auto import tqdm
 
 
@@ -78,3 +78,33 @@ class IQFT:
         for gate in self.gates:
             U = gate.get_unitary() @ U
         return U
+
+
+class IQFTPaper(IQFT):
+    """iQFT with the gate order of the paper, Eqs. (sched)-(iqft_block):
+
+        block i = H_i, G_{i,i+1} ... G_{i,n-1}, R_{i,i+1} ... R_{i,n-1}
+
+    followed by the bit-reversal SWAPs. It implements the same unitary as QFT and IQFT.
+
+    IQFT (above) builds the blocks around the higher-index qubit k (gates on (p, k), p < k,
+    followed by H_k): this is the time-reversed QFT. For the QFT this does not change chi
+    (H and the controlled phases are symmetric matrices), but R is not symmetric, so IQFT is a
+    different circuit, equivalent to the paper's with the R before the G, and its chi is ~5% smaller.
+    """
+
+    def __init__(self, n, noise_model=None, verbose=False):
+        self.n = n
+        self.noise_model = noise_model
+        self.verbose = verbose
+
+        self.gates = []
+        for i in range(n):
+            self.gates.append(Hadamard(n, i))
+            for j in range(i + 1, n):
+                self.gates.append(GGatePaper(n, i, j, np.pi / 2 ** (j - i)))
+            for j in range(i + 1, n):
+                self.gates.append(RGatePaper(n, i, j))
+
+        for q in range(n // 2):
+            self.gates.append(Swap(n, q, n - q - 1))

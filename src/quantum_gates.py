@@ -186,3 +186,58 @@ class GGate:
         U = np.conj(U2).T @ U1
 
         return U
+
+
+# ----------------------------------------------------------------------------
+# iQFT gates as defined in the paper (Prosen and Znidaric, PRA 2001).
+# Qubit `q` (< p) is the block qubit (control), `p` the target:
+#     R_qp = |0><0|_q (x) iY_p + |1><1|_q (x) Z_p  = X_q CX(q,p) Z_p Z_q X_q ,
+#     G_qp = R_qp^dagger C_rot(q,p) .
+# RGate/GGate above use the block qubit as the *second* argument and differ by a
+# factor -Z on it; they are kept unchanged because the stored data were produced with them.
+# ----------------------------------------------------------------------------
+class RGatePaper:
+    def __init__(self, n, q, p):
+        self.n = n
+        self.q = q
+        self.p = p
+
+    def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
+        if not inverse:
+            rho = U @ rho @ U.conj().T
+        else:
+            rho = U.conj().T @ rho @ U
+        return rho
+
+    def get_unitary(self):
+        # basis |q p> = |00>, |01>, |10>, |11>
+        U = np.array(
+            [[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, -1]],
+            dtype=np.complex64,
+        )
+        U = pad_unitary(U, self.n, [self.q, self.p])
+        return U
+
+
+class GGatePaper:
+    def __init__(self, n, q, p, theta):
+        self.n = n
+        self.q = q
+        self.p = p
+        self.theta = theta
+
+    def __call__(self, rho, inverse=False):
+        U = self.get_unitary()
+        if not inverse:
+            rho = U @ rho @ U.conj().T
+        else:
+            rho = U.conj().T @ rho @ U
+        return rho
+
+    def get_unitary(self):
+        U1 = CRp(self.n, self.q, self.p, self.theta).get_unitary()   # diagonal, symmetric in q and p
+        U2 = RGatePaper(self.n, self.q, self.p).get_unitary()
+        U = np.conj(U2).T @ U1
+
+        return U
