@@ -1,6 +1,9 @@
+"""Gate definitions: dense n-qubit unitaries acting on batches of density matrices.
+
+RGate/GGate implement the scrambling gates of the improved QFT (iQFT) of
+Prosen and Znidaric, PRA 2001.
+"""
 import numpy as np
-from copy import copy, deepcopy
-from scipy.linalg import expm
 
 
 def swap_unitary(n, q1, q2):
@@ -107,19 +110,6 @@ class Hadamard:
     def get_unitary(self):
         U = np.array([[1, 1], [1, -1]], dtype=np.complex64) / np.sqrt(2)
         U = pad_unitary(U, self.n, self.q)
-        return U
-
-
-class Identity:
-    def __init__(self, n, q):
-        self.n = n
-        self.q = q
-
-    def __call__(self, rho, inverse=False):
-        return rho
-
-    def get_unitary(self):
-        U = np.eye(2**self.n, dtype=np.complex64)
         return U
 
 
