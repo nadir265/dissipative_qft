@@ -106,3 +106,13 @@ def sequential(k, base=IQFT_COLOR, L_light=0.80, L_dark=0.27):
                 hi = mid
         out.append(_oklab_to_hex(np.array([L, lo * np.cos(hue), lo * np.sin(hue)])))
     return out
+
+
+def fixed_layout(fig, left=1.05, right=0.25, bottom=0.8, top=0.45):
+    """Fixed margins in inches around the axes.
+
+    Save afterwards WITHOUT bbox_inches='tight': then every figure with the same figsize has the
+    same page size and the same axes box, with or without a ylabel (panels of one figure align).
+    """
+    w, h = fig.get_size_inches()
+    fig.subplots_adjust(left=left / w, right=1 - right / w, bottom=bottom / h, top=1 - top / h)
