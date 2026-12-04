@@ -7,8 +7,8 @@ under static coherent noise and random dissipative (Kraus) noise.
 
 ## Authors
 
-Code written by **Kristian Wold** and **Nadir Samos Sáenz de Buruaga**,
-with the invaluable assistance of Claude Opus 5.5 (Anthropic), which helped write the code,
+Code written mostly by **Kristian Wold**, together with **Nadir Samos Sáenz de Buruaga**,
+and with the invaluable assistance of Claude Opus 5.5 (Anthropic), which helped write the code,
 analysis notebooks and documentation. The authors reviewed the code and are responsible for it.
 
 How to cite it: see `CITATION.cff`.
