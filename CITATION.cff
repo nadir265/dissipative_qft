@@ -8,13 +8,13 @@ authors:
     affiliation: "OsloMet – Oslo Metropolitan University"
   - family-names: "Samos Sáenz de Buruaga"
     given-names: Nadir
-    affiliation: "Instituto Superior Técnico, Universidade de Lisboa; Universidad de Burgos"
+    affiliation: "Universidad de Burgos"
     orcid: "https://orcid.org/0000-0003-4360-5854"
-repository-code: "https://github.com/KristianWold/dissipative_qft"
+repository-code: "https://github.com/nadir265/dissipative_qft"
 abstract: >-
   Simulation code and data for the paper "Dissipative Quantum Fourier Transform": the standard QFT
   and the improved QFT (iQFT) of Prosen and Žnidarič under static coherent noise and random
-  dissipative (Kraus) noise. Written with the invaluable assistance of Claude Opus 5.5 (Anthropic).
+  dissipative (Kraus) noise. The code was written mostly by Kristian Wold, together with Nadir Samos Sáenz de Buruaga, and with the invaluable assistance of Claude Opus 5.5 (Anthropic).
 keywords:
   - quantum Fourier transform
   - coherent noise

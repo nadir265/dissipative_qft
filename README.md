@@ -2,9 +2,8 @@
 
 Simulation code and data for the paper *Dissipative Quantum Fourier Transform*
 (N. Samos Sáenz de Buruaga, K. Wold, J. Bréhier, S. Denisov, D. J. Luitz, K. Życzkowski, T. Prosen and P. Ribeiro).
-It compares the standard QFT with the improved QFT (iQFT) of Prosen and Žnidarič [PRA 2001]
+It compares the standard QFT with the improved QFT (iQFT) of Prosen and Žnidarič [J. Phys. A: Math. Gen. 34, L681 (2001)]
 under static coherent noise and random dissipative (Kraus) noise.
-
 ## Authors
 
 Code written mostly by **Kristian Wold**, together with **Nadir Samos Sáenz de Buruaga**,
@@ -81,8 +80,4 @@ Kraus maps of rank 1 and, in Fig. 3, noisy SWAPs. They are kept for comparison: 
 marked "v5", and they are not used in the figures of the paper.
 `data_Fig4/chi_exact_paper_circuits.pkl` is an earlier copy of the exact $\chi$ for $n \leq 10$.
 
-## History
 
-This branch (`paper-dqft`) was cleaned from branch `Nadir` of
-https://github.com/KristianWold/dissipative_qft (last commit before cleaning: `80b1863`),
-which contains all exploratory notebooks, older data (including the local-noise studies) and their history.
