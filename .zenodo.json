@@ -2,10 +2,23 @@
   "upload_type": "software",
   "title": "Dissipative Quantum Fourier Transform: code and data",
   "creators": [
-    {"name": "Wold, Kristian", "affiliation": "OsloMet – Oslo Metropolitan University"},
-    {"name": "Samos Sáenz de Buruaga, Nadir", "affiliation": "Instituto Superior Técnico, Universidade de Lisboa; Universidad de Burgos", "orcid": "0000-0003-4360-5854"}
+    {
+      "name": "Wold, Kristian",
+      "affiliation": "OsloMet – Oslo Metropolitan University"
+    },
+    {
+      "name": "Samos Sáenz de Buruaga, Nadir",
+      "affiliation": "Instituto Superior Técnico, Universidade de Lisboa; Universidad de Burgos",
+      "orcid": "0000-0003-4360-5854"
+    }
   ],
   "description": "Simulation code and data for the paper <i>Dissipative Quantum Fourier Transform</i>: the standard QFT and the improved QFT (iQFT) of Prosen and Žnidarič under static coherent noise and random dissipative (Kraus) noise.",
   "notes": "Code written mostly by Kristian Wold, together with Nadir Samos Sáenz de Buruaga, and with the invaluable assistance of Claude Opus 5.5 (Anthropic), which helped write the code, analysis notebooks and documentation. The authors reviewed the code and are responsible for it.",
-  "keywords": ["quantum Fourier transform", "coherent noise", "dissipation", "random matrices"]
+  "keywords": [
+    "quantum Fourier transform",
+    "coherent noise",
+    "dissipation",
+    "random matrices"
+  ],
+  "license": "MIT"
 }

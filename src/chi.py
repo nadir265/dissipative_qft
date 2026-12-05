@@ -50,3 +50,66 @@ def chi_exact_lowmem(algorithm):
             M = gates[t] @ M               # U(t, t') in the frame numbering of chi_exact
             total += 2 * abs(np.trace(M))**2 / N**2
     return N / (N + 1) * (total - T**2 / N**2)
+
+
+# --- parallel version (Table 1 and the exact chi of Figs. 4 and 5) ----------------------------------
+# The worker functions live in this module (not in a notebook), so that multiprocessing can start them
+# in separate processes on every platform (macOS and Windows use the 'spawn' start method).
+_GATES = None
+
+
+def _sparse_gates(n, which):
+    from scipy import sparse
+    from quantum_algorithms import QFTPaper, IQFTPaper
+    alg = (QFTPaper if which == 'qft' else IQFTPaper)(n)
+    return [sparse.csr_matrix(g.get_unitary().astype(np.complex128)) for g in alg.gates if not isinstance(g, Swap)]
+
+
+def _init_worker(n, which):
+    global _GATES
+    _GATES = _sparse_gates(n, which)
+
+
+def _row(tp):
+    """sum_{t > tp} |Tr U(t, tp)|^2 / N^2, propagating M = G_t ... G_{tp+1} gate by gate."""
+    N = _GATES[0].shape[0]
+    M = None
+    s = 0.0
+    for t in range(tp + 1, len(_GATES)):
+        M = _GATES[t].toarray() if M is None else _GATES[t] @ M
+        s += abs(np.trace(M))**2
+    return s / N**2
+
+
+def chi_exact_parallel(n, which, workers=None):
+    """Exact chi(n) of QFTPaper ('qft') or IQFTPaper ('iqft'), in parallel over t'.
+
+    Same result as chi_exact_lowmem. Cost about T^2/2 sparse-gate products with a dense N x N matrix;
+    memory about 2 x 16 x 4^n bytes per worker (n = 12: 0.8 GB, n = 13: 2.4 GB, n = 14: 9 GB).
+    workers=1 runs in the current process. Returns (chi, T).
+    """
+    import os
+    import multiprocessing as mp
+    gates = _sparse_gates(n, which)
+    T, N = len(gates), gates[0].shape[0]
+    order = list(range(T - 1))
+    workers = workers or os.cpu_count()
+    if workers == 1:
+        _init_worker(n, which)
+        rows = [_row(tp) for tp in order]
+    else:
+        # one BLAS thread per worker: the parallelism comes from the processes (otherwise they compete for the cores)
+        keys = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS')
+        old = {k: os.environ.get(k) for k in keys}
+        os.environ.update({k: '1' for k in keys})
+        try:
+            with mp.get_context('spawn').Pool(workers, initializer=_init_worker, initargs=(n, which)) as pool:
+                rows = list(pool.imap_unordered(_row, order, chunksize=1))
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    total = T + 2 * sum(rows)          # the T diagonal terms give 1 each
+    return N / (N + 1) * (total - T**2 / N**2), T

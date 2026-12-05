@@ -22,15 +22,12 @@ src/                         simulation code
   quantum_tools.py           Haar states, fidelity, channel composition
   statevector.py             state-vector simulation at kappa = 0 (Figs. 4 and 5)
   experiments.py             simulation drivers for each figure
-  chi.py                     exact coherent exponent chi(n), Eq. (chi_exact)
+  chi.py                     exact coherent exponent chi(n), Eq. (chi_exact), serial and parallel
   quantum_style.py           figure style (colour-blind-safe palette, fixed margins)
 Data/data_FigX/              raw data of Fig. X
 Data/data_chi/               exact chi(n), n = 3..12
 Figures/                     figures produced by the analysis notebook
-Experiments_iQFTvsQFT.ipynb  generates the data of Figs. 2 and 3 (one section per figure)
-run_fig4_static.py           generates Data/data_Fig4/static_fidelity_n*.pkl
-run_fig5_static.py           generates Data/data_Fig5/static_fidelity_n*.pkl
-run_chi_exact.py             generates Data/data_chi/chi_exact_n*.pkl (exact, parallel)
+Experiments_iQFTvsQFT.ipynb  generates all of Data/ (one section per figure, and one for the exact chi of Table 1)
 Analysis_iQFTvsQFT.ipynb     reads Data/ and produces Figures/ (one section per figure)
 ```
 
@@ -43,9 +40,9 @@ pip install -r requirements.txt
 jupyter nbconvert --to notebook --execute Analysis_iQFTvsQFT.ipynb   # figures from the stored data, ~1 min
 ```
 
-The data are regenerated with `Experiments_iQFTvsQFT.ipynb` and the `run_*.py` scripts; existing files are skipped.
-The exact $\chi(n)$ costs about $n^4 4^n$ operations: $n = 11$ takes about half an hour and $n = 12$ about four hours
-on a desktop computer (see `run_chi_exact.py` for memory and parallelism).
+All the data are regenerated with `Experiments_iQFTvsQFT.ipynb`; existing files are skipped unless `OVERWRITE = True`.
+The exact $\chi(n)$ is computed in parallel over all cores and costs about $n^4 4^n$ operations: $n = 11$ takes about
+half an hour and $n = 12$ about four hours on a desktop computer, with about 0.8 GB of memory per core for $n = 12$.
 
 ## Model and notation
 
@@ -80,4 +77,6 @@ Kraus maps of rank 1 and, in Fig. 3, noisy SWAPs. They are kept for comparison: 
 marked "v5", and they are not used in the figures of the paper.
 `data_Fig4/chi_exact_paper_circuits.pkl` is an earlier copy of the exact $\chi$ for $n \leq 10$.
 
+## License
 
+MIT (see `LICENSE`).
